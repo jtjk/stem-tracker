@@ -1,7 +1,13 @@
 # Stem Tracker
 
 FastTracker-henkinen tracker, johon voi äänittää biisin, erotella sen raidoiksi ja poimia pätkät sampleiksi.
-Leikkikalu, käyttöliittymä on suomeksi.
+Leikkikalu. Käyttöliittymä ja dokumentaatio ovat toistaiseksi suomeksi.
+
+*In English: a FastTracker-style music tracker that records any audio playing on your computer, splits it into stems (Demucs) and lets you sample from them, with optional AI features via the local Claude Code CLI. The UI is Finnish for now. Contributions, including translations, are welcome.*
+
+![Pattern-editori](docs/pattern.png)
+
+![Studio ja erotellut raidat](docs/studio.png)
 
 ## Vaatimukset
 
@@ -74,6 +80,19 @@ Claude ei aja koodia, vaan valitsee vain valmiista efekteistä.
 "Tallenna pieni versio" käyttää pitkille sampleille Ogg Vorbisia (MP3 siirtää ääntä 676 näytettä, joten se ei sovi looppeihin).
 
 `web/chop.js` pilkkoo tahdit riveiksi efektillä Zxx (kohta xx/256 pätkästä), uutta ääntä ei synny.
+
+## Kuvia
+
+| | |
+|---|---|
+| ![AI-sample](docs/ai-sample.png) AI-sample tekee kuvioista loopit | ![Sample-editori](docs/sample.png) Sample-editori |
+| ![AI-muokkaus](docs/ai-muokkaus.png) AI-muokkaus omin sanoin | ![AI-arvio](docs/ai-arvio.png) AI-arvio ja ehdotukset |
+| ![AI-versio](docs/ai-versio.png) AI-versio koko biisistä | ![Tracker-kopio](docs/tracker-kopio.png) Äänitteestä tehty tracker-kopio |
+
+## Kontribuutiot
+
+Kontribuutiot ovat tervetulleita: issuet, pull requestit ja ideat. Erityisesti englanninkielinen käyttöliittymä, Linux- ja Windows-tuki sekä Safarin äänityksen kiertotiet kiinnostavat.
+Projektissa ei ole buildia eikä automaattitestejä: muokkaa, lataa sivu uudelleen ja kokeile.
 
 ## Lisenssi
 

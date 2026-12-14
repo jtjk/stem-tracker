@@ -1,99 +1,112 @@
 # Stem Tracker
 
-FastTracker-henkinen tracker, johon voi äänittää biisin, erotella sen raidoiksi ja poimia pätkät sampleiksi.
-Leikkikalu. Käyttöliittymä ja dokumentaatio ovat toistaiseksi suomeksi.
+A FastTracker-style multichannel music tracker that can record any audio playing on your computer, split it into stems and let you sample from them.
+It's a toy project. **The UI is in Finnish for now.** Button names below are given in Finnish with an English translation. Contributions, including translations, are welcome.
 
-*In English: a FastTracker-style music tracker that records any audio playing on your computer, splits it into stems (Demucs) and lets you sample from them, with optional AI features via the local Claude Code CLI. The UI is Finnish for now. Contributions, including translations, are welcome.*
+![Pattern editor](docs/pattern.png)
 
-![Pattern-editori](docs/pattern.png)
+![Studio with separated stems](docs/studio.png)
 
-![Studio ja erotellut raidat](docs/studio.png)
+## Features
 
-## Vaatimukset
+- Pattern editor with FT2 semantics: speed/ticks, XM effects, linear/Amiga pitch, envelopes. Imports MOD and XM
+- Recording of system audio, a microphone or an audio file, with stem separation by [Demucs](https://github.com/facebookresearch/demucs) (4 or 6 stems)
+- Sample editor: trim silence, level, crossfade loops, 8-bit and more
+- Shared sample library available in every song
+- **Tracker-kopio** (tracker copy): turns a recording into a pattern-based tracker song that sums back to the original sample-for-sample, ready for remixing
+- **Tiivistä** (compact) and **Pilko** (chop): merge similar bars into a compact remix version, or chop bars into per-row slices
+- Optional AI features (see below)
 
-- macOS (testattu; Linuxin pitäisi toimia), Python-ympäristöön [uv](https://docs.astral.sh/uv/) (asentaa Demucsin ja PyTorchin ensimmäisellä käynnistyksellä, n. 2 Gt)
-- **Google Chrome** (tai muu Chromium-selain)
-- Valinnainen: [Claude Code](https://claude.com/claude-code) -komento `claude`, jos haluat AI-toiminnot (AI-sample, AI-muokkaa, AI-arvio, AI-versio)
+## Requirements
 
-## Miksi AI kulkee Claude Code CLI:n kautta
+- macOS (tested; Linux should work) with [uv](https://docs.astral.sh/uv/). On first start, uv installs Demucs and PyTorch, about 2 GB
+- **Google Chrome**, or another Chromium-based browser
+- Optional: the [Claude Code](https://claude.com/claude-code) `claude` command, needed for the AI features: AI-sample, AI-muokkaa (AI edit), AI-arvio (AI review) and AI-versio (AI remake)
 
-AI-toiminnot kutsuvat paikallista `claude -p` -komentoa eivätkä Anthropicin API:a suoraan. API-avainta ei tarvita, ja kutsut menevät oman Claude-tilauksesi kautta.
-Tokeneita säästyy myös siksi, että Claudelle ei lähetetä ääntä. Mukaan menevät vain patternit tekstinä sekä nuottilistat ja mittausluvut, ja raskas äänenkäsittely tehdään koneella paikallisesti.
-Kutsu ajetaan rajattuna: ei työkaluja, ei MCP:tä eikä istuntohistoriaa (`--tools "" --strict-mcp-config --no-session-persistence`).
+## Running
 
-## Käynnistys
+    ./server.py              # opens http://localhost:8303
 
-    ./server.py              # avaa http://localhost:8303
+No build step: edit a file and reload the page.
 
-## Selaimet
+## Browsers
 
 | | Chrome | Safari | Firefox |
 |---|---|---|---|
-| Tracker, samplet, tallennus | ✓ | ✓ | ✓ |
-| Koneen äänen äänitys ja sämpläys | ✓ | ✗ | ✗ |
-| Mikrofoni ja tiedoston tuonti | ✓ | ✓ | ✓ |
+| Tracker, samples, saving | ✓ | ✓ | ✓ |
+| Recording and sampling system audio | ✓ | ✗ | ✗ |
+| Microphone and file import | ✓ | ✓ | ✓ |
 
-Koneen äänen kaappaus (`getDisplayMedia` äänen kanssa) toimii vain Chromessa. Safarissa ja Firefoxissa voi tuoda äänitiedoston tai käyttää mikrofonia.
+Capturing system audio (`getDisplayMedia` with audio) only works in Chrome. In Safari and Firefox you can import an audio file or use a microphone.
 
-Äänitä ja sämplää vain materiaalia, johon sinulla on oikeus. Monen suoratoistopalvelun käyttöehdot kieltävät äänittämisen.
+Only record and sample material you have the rights to. Many streaming services' terms forbid recording.
 
-## Rakenne
+## Why the AI goes through the Claude Code CLI
 
-- `web/engine.js`: tracker-moottori (sama koodi soitossa ja WAV-viennissä), ajetaan AudioWorkletissa
-- `web/pattern.js`, `sample.js`, `studio.js`: kolme näkymää
-- `web/formats.js`: .stk (oma), .mod ja .xm (vain luku), WAV
-- `server.py`: staattiset tiedostot, levykirjasto ja Demucs-erottelu (MPS/CUDA/CPU)
-- `songs/` ja `library/`: omat biisit ja äänitteet, eivät mene gitiin
+The AI features call the local `claude -p` command instead of the Anthropic API directly. You don't need an API key, and the calls run on your own Claude subscription.
+It also saves tokens: no audio is ever sent to Claude. Only patterns as text, note lists and measured numbers go over, and all heavy audio processing runs locally.
+The call is sandboxed: no tools, no MCP and no session history (`--tools "" --strict-mcp-config --no-session-persistence`).
+The model is set by `STEM_AI_MODEL` and defaults to `sonnet`. If the command doesn't respond, the features fall back to local analysis alone where possible.
 
-Ei buildia: muokkaa tiedostoa ja lataa sivu uudelleen.
+## Layout
+
+- `web/engine.js`: the tracker engine, run in an AudioWorklet. Playback and WAV export use the same code
+- `web/pattern.js`, `sample.js`, `studio.js`: the three views
+- `web/formats.js`: .stk (own format), .mod and .xm (read only), WAV
+- `server.py`: static files, the disk library, Demucs separation (MPS/CUDA/CPU) and the AI endpoints
+- `songs/` and `library/`: your own songs and recordings, kept out of git
 
 ## AI-sample
 
-`notes.py` tunnistaa raidan nuotit ja rakentaa samplen, `ai.py` kysyy päätökset paikalliselta `claude`-komennolta
-(malli `STEM_AI_MODEL`, oletus `sonnet`). Claudelle lähtevät vain nuottilista ja mittausluvut, ei ääntä.
-Jos komento ei vastaa, sample tehdään pelkän paikallisen analyysin perusteella.
+`notes.py` transcribes the notes of a stem and builds a sample. `ai.py` asks the local `claude` command to make the decisions.
 
-Kaksi tapaa: `phrases.py` leikkaa toistuvat kuviot loopeiksi alkuperäisellä äänellä (yksi kuvio per valkoinen kosketin, `inst.slices`),
-`notes.py` tekee yhdestä nuotista soittimen.
+There are three modes:
 
-## Samplekirjasto
+- `phrases.py` cuts repeating phrases into loops that keep the original sound, one phrase per white key (`inst.slices`)
+- `notes.py` turns a single note into a playable instrument
+- `hits.py` handles drums and other unpitched sounds. The attack stays original, and only what doesn't repeat across the same drum's other hits is attenuated
 
-`samples/` on yhteinen kaikille biiseille. Sinne voi pudottaa myös tavallisia äänitiedostoja (wav, aiff, mp3, flac, m4a, ogg) Finderissa.
+## Sample library
 
-Iskut (`hits.py`): rummut ja muut sävelettömät äänet tunnistetaan itse. Lyönti säilyy alkuperäisenä ja vain se, mikä ei toistu saman rummun muissa lyönneissä, vaimenee.
+`samples/` is shared by all songs. You can also drop ordinary audio files into it: wav, aiff, mp3, flac, m4a or ogg.
 
-## AI-muokkaus
+## AI edit
 
-Valitulle alueelle omin sanoin: `assist.py` pyytää Claudelta patternin solut ja efektiketjun, `web/fx.js` laskee efektit selaimessa.
-Claude ei aja koodia, vaan valitsee vain valmiista efekteistä.
+Describe in your own words what to do with a selection. `assist.py` asks Claude for pattern cells and an effect chain, and `web/fx.js` renders the effects in the browser.
+Claude doesn't run code. It only chooses from a fixed set of effects.
 
-## Tracker-kopio
+## Tracker copy
 
-`web/copy.js` leikkaa erotellut raidat ja erottelun jäännöksen tahdeittain patterneihin (`inst.keys = "all"`, yksi kosketin per pätkä). Summa vastaa alkuperäistä näytteelleen.
+`web/copy.js` cuts the separated stems and the separation residual bar by bar into patterns (`inst.keys = "all"`, one key per slice). The sum matches the original sample-for-sample.
 
-## Tiedostokoko
+## File size
 
-`pack.py` pakkaa tallennetun biisin samplet häviöttömästi FLACiksi ja tarkistaa tuloksen tavu tavulta ennen tallennusta. Selain saa aina tavallisen `STK1`-tiedoston.
+`pack.py` compresses a saved song's samples losslessly to FLAC and verifies the result byte for byte before saving. The browser always receives a plain `STK1` file.
 
-`web/compact.js` tekee kopiosta tiiviin remix-version: samanlaiset tahdit yhdistetään ja saumat ristihäivytetään (`inst.soft`).
+`web/compact.js` makes a compact remix version of a copy. Similar bars are merged, and seams are crossfaded (`inst.soft`).
 
-"Tallenna pieni versio" käyttää pitkille sampleille Ogg Vorbisia (MP3 siirtää ääntä 676 näytettä, joten se ei sovi looppeihin).
+"Tallenna pieni versio" (save small version) uses Ogg Vorbis for long samples. MP3 shifts the audio by 676 samples, which breaks loops.
 
-`web/chop.js` pilkkoo tahdit riveiksi efektillä Zxx (kohta xx/256 pätkästä), uutta ääntä ei synny.
+`web/chop.js` chops bars into rows with the Zxx effect, which starts at position xx/256 of the slice. No new audio is created.
 
-## Kuvia
+## Screenshots
 
 | | |
 |---|---|
-| ![AI-sample](docs/ai-sample.png) AI-sample tekee kuvioista loopit | ![Sample-editori](docs/sample.png) Sample-editori |
-| ![AI-muokkaus](docs/ai-muokkaus.png) AI-muokkaus omin sanoin | ![AI-arvio](docs/ai-arvio.png) AI-arvio ja ehdotukset |
-| ![AI-versio](docs/ai-versio.png) AI-versio koko biisistä | ![Tracker-kopio](docs/tracker-kopio.png) Äänitteestä tehty tracker-kopio |
+| ![AI-sample](docs/ai-sample.png) AI-sample turns phrases into loops | ![Sample editor](docs/sample.png) Sample editor |
+| ![AI edit](docs/ai-muokkaus.png) AI edit in your own words | ![AI review](docs/ai-arvio.png) AI review with suggestions |
+| ![AI remake](docs/ai-versio.png) AI remake of a whole song | ![Tracker copy](docs/tracker-kopio.png) Tracker copy made from a recording |
 
-## Kontribuutiot
+## Contributing
 
-Kontribuutiot ovat tervetulleita: issuet, pull requestit ja ideat. Erityisesti englanninkielinen käyttöliittymä, Linux- ja Windows-tuki sekä Safarin äänityksen kiertotiet kiinnostavat.
-Projektissa ei ole buildia eikä automaattitestejä: muokkaa, lataa sivu uudelleen ja kokeile.
+Contributions are welcome: issues, pull requests and ideas. Especially wanted:
 
-## Lisenssi
+- an English UI and other translations
+- Linux and Windows support
+- workarounds for Safari's lack of system audio capture
 
-MIT. Raitojen erottelu käyttää [Demucsia](https://github.com/facebookresearch/demucs) (MIT).
+The project has no build step and no automated tests: edit, reload and try it out.
+
+## License
+
+MIT. Stem separation uses [Demucs](https://github.com/facebookresearch/demucs) (MIT).

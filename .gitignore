@@ -3,14 +3,14 @@ songs/
 varmuuskopiot/
 __pycache__/
 .DS_Store
-# samplekirjasto: vain mukana tulevat perussamplet repoon, omat jäävät pois
+# sample library: only the bundled basic samples go to git
 samples/*
-!samples/avohaitsu.stk
-!samples/basari.stk
-!samples/basso.stk
-!samples/bassojyrinä.stk
-!samples/haitsu.stk
-!samples/liidi.stk
-!samples/matto.stk
-!samples/pulssi.stk
-!samples/virveli.stk
+!samples/kick.stk
+!samples/snare.stk
+!samples/hihat.stk
+!samples/open hihat.stk
+!samples/bass.stk
+!samples/pulse.stk
+!samples/lead.stk
+!samples/pad.stk
+!samples/bass rumble.stk

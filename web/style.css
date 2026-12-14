@@ -108,3 +108,6 @@ dialog textarea { font: inherit; width: 560px; resize: vertical; padding: 6px 8p
 .exs { display: flex; flex-wrap: wrap; gap: 2px; max-width: 560px; }
 nav #review, nav #remake, nav #compact, nav #chop { margin-left: 4px; } dialog:has(.sugs) textarea, dialog:has(.sugs) .aiLog { width: 640px; flex: none; } dialog:has(.sugs) .aiLog { max-height: 200px; overflow-y: auto; }
 .copyCtl { display: flex; flex-direction: column; gap: 4px; width: 560px; } .copyCtl .spin input { width: 90px; } .copyCtl .row button { flex: 1; }
+.kbPre { display: flex; gap: 4px; flex-wrap: wrap; } .kbList { width: 720px; min-height: 50vh !important; }
+.list > .kbHead { color: var(--amber); padding-top: 6px; } .list > .kbRow { display: flex; align-items: center; gap: 6px; padding: 1px 4px; white-space: normal; }
+.kbRow > span:last-child { display: flex; gap: 2px; flex-wrap: wrap; justify-content: end; } button.kb { padding: 0 6px; min-width: 22px; } .kbInfo { color: #5c2a10; max-width: 720px; }

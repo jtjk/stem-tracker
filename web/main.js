@@ -1,7 +1,7 @@
 import { Engine } from './engine.js';
 import { stkEncode, stkDecode, modDecode, xmDecode, wavEncode } from './formats.js';
 import { $, S, on, emit, ctx, hex, clamp, esc, fit, post, initAudio, syncPlay, play, stop, undo, loadSong, setSong, resizePat, addPattern, setInst, selInst, pushUndo, loadSamples, toggleMute, touch, toast, btn, spin, pickFiles, dialog, download, curPat } from './core.js';
-import { draw, keydown, noteKey, hint, selArea, pickInst, following, FX } from './pattern.js';
+import { draw, typeKey, patternActions, noteKey, hint, selArea, pickInst, following, FX } from './pattern.js';
 import { drawSample, sampleKey, redrawSample, sampleInfo, aiEdit } from './sample.js';
 import { drawStudio, studioKey, importFile, stopPlay, stopRec, redrawStudio } from './studio.js';
 import { demoSong } from './demo.js';
@@ -12,6 +12,7 @@ import { openRemake } from './remake.js';
 import { openCompact, isCopy } from './compact.js';
 import { openChop } from './chop.js';
 import { fi, LANG, setLang, translatePage } from './i18n.js';
+import { ACTIONS, PRESETS, preset, labels, dispatch, openKeys } from './keys.js';
 translatePage();
 
 // ---------- näkymät ----------
@@ -175,6 +176,7 @@ let interp = +(localStorage.interp ?? 2), amp = +(localStorage.amp ?? 0.5);
 const cfg = () => { post({ t: 'cfg', v: { interp, amp } }); localStorage.interp = interp; localStorage.amp = amp; };
 $('#more').onclick = () => {
   const d = dialog(fi`<div class="grid2" style="gap:4px"><button data-a="new">Uusi tyhjä biisi</button><button data-a="demo">Lataa demobiisi</button><button data-a="wav">Vie biisi WAV-tiedostoksi</button><button data-a="stk">Lataa .stk-tiedosto koneelle</button><button data-a="small" title="Häviöllinen Ogg-pakkaus omalla nimellään, noin 1/8 täydestä koosta">Tallenna pieni versio</button><button data-a="interp"></button><button data-a="help">Ohje</button></div><div class="amp"></div><div class="end"><button data-x>Sulje</button></div>`);
+  d.querySelector('.grid2').append(btn(fi('Näppäimet…'), () => openKeys(), fi('FastTracker II, Impulse Tracker tai omat näppäimet')));
   d.querySelector('.grid2').append(btn(LANG === 'fi' ? 'In English' : 'Suomeksi', () => setLang(LANG === 'fi' ? 'en' : 'fi'), LANG === 'fi' ? 'Switch the user interface to English' : 'Vaihda käyttöliittymä suomeksi'));
   const ib = d.querySelector('[data-a=interp]'), lab = () => { ib.textContent = fi('Sampleäänet: ') + [fi('karhea (Amiga)'), fi('lineaarinen'), fi('pehmeä')][interp]; }; lab();
   d.querySelector('.amp').append(spin(fi('Päävolume, %'), { get: () => Math.round(amp * 100), set: v => { amp = v / 100; cfg(); }, min: 5, max: 200, step: 5 }));
@@ -185,30 +187,43 @@ $('#more').onclick = () => {
 const ask = () => !localStorage.unsaved || confirm(fi('Nykyinen biisi korvataan. Jatketaanko?'));
 function help() {
   const t = r => `<table>${r.map(([a, b]) => `<tr><td>${a}</td><td>${b}</td></tr>`).join('')}</table>`;
-  dialog(fi`<div class="scroll"><div>Näppäimet</div>${t([['Enter / F5', fi('Soita biisi tai seis')], ['Shift+Enter / F6', fi('Soita pattern')], ['F7', fi('Soita kursorin riviltä')], ['F8', fi('Seis')], [fi('Välilyönti'), fi('Editointi päälle/pois. Sample- ja Studio-näkymässä soittaa valinnan.')], ['Z–M, Q–P', fi('Nuotit kahdessa oktaavissa, mustat koskettimet rivin yläpuolella')], [fi('1 tai &lt;'), fi('Nuotin lopetus')], [fi('+ ja –'), fi('Oktaavi')], ['Cmd+↑↓', fi('Instrumentti')], ['F2', fi('Nimeä sample')], [fi('F3 / tuplaklikkaus'), fi('Valitse kursorin raidalla soiva sample listasta')], ['Alt+←→', fi('Soittolistan rivi. Shift+Alt+←→ siirtää riviä, samoin raahaus hiirellä.')], ['Shift+Cmd+←→', fi('Siirrä raitaa. Hiirellä raahaa raidan otsikosta, Shift pohjassa vain tässä patternissa.')], ['Alt+↑↓', fi('Transponoi valinta, Shift = oktaavi')], [fi('Shift+nuolet'), fi('Valitse alue. Cmd+A raita, uudestaan koko pattern.')], [fi('Raahaus'), fi('Valitsee alueen. Rulla ja reunat vierittävät samalla, Shift+klikkaus jatkaa valintaa, Esc poistaa sen.')], [fi('Alt+raahaus'), fi('Kopioi ruudun tai valinnan toiseen kohtaan. Alt+Shift+raahaus siirtää sen.')], ['Cmd+C X V Z', fi('Kopioi, leikkaa, liitä, kumoa (Shift+Cmd+Z palauta)')], ['Delete', fi('Tyhjennä kenttä tai valinta')], ['Shift+Backspace', fi('Poista rivi raidalta, Alt+Enter lisää rivin')], ['Alt+1 2 3', 'Pattern, Sample, Studio']])}<br><div>Efektit</div>${t(Object.entries(FX).map(([k, v]) => [k + 'xx', v]))}</div><div class="end"><button data-x>Sulje</button></div>`);
+  const bound = ACTIONS.filter(([id]) => labels(id)).map(([id, , , name]) => [esc(labels(id)), esc(name())]);
+  const fixed = [['Z–M, Q–P', fi('Nuotit kahdessa oktaavissa, mustat koskettimet rivin yläpuolella')], [fi('Raahaus'), fi('Valitsee alueen. Rulla ja reunat vierittävät samalla, Shift+klikkaus jatkaa valintaa, Esc poistaa sen.')], [fi('Alt+raahaus'), fi('Kopioi ruudun tai valinnan toiseen kohtaan. Alt+Shift+raahaus siirtää sen.')]];
+  const d = dialog(fi`<div class="scroll"><div>Näppäimet</div>${fi`Näppäinkartta: ${PRESETS[preset()].name}. Muuta: Lisää… → Näppäimet…`}<br><br>${t([...fixed, ...bound])}<br><div>Efektit</div>${t(Object.entries(FX).map(([k, v]) => [k + 'xx', v]))}</div><div class="end"><button data-x>Sulje</button></div>`);
+  d.querySelector('.end').prepend(btn(fi('Näppäimet…'), () => openKeys(help)));
 }
 
 // ---------- näppäimistö ----------
 addEventListener('mousedown', e => { if (e.target.closest('button')) e.preventDefault(); else if (!e.target.closest('input,select,textarea')) document.activeElement?.blur?.(); });
 $('#recSrc').addEventListener('change', e => e.target.blur()); $('#model').addEventListener('change', e => e.target.blur());
+const volCol = () => S.view === 'pattern' && S.edit && (S.col === 3 || S.col === 4); // + ja - ovat volume-sarakkeessa arvoja
+const octave = n => { S.oct = clamp(n, 0, 7); refresh(); };
+const actions = {
+  ...patternActions,
+  playToggle: () => S.playing ? stop() : $('#playSong').click(), patternToggle: () => S.playing ? stop() : $('#playPat').click(),
+  playSong: () => $('#playSong').click(), playPattern: () => $('#playPat').click(), stop: () => $('#stop').click(),
+  playRow: () => { stopPlay(); play('song', S.row); },
+  recPattern: () => { setEdit(true); $('#playPat').click(); },
+  stopOrEdit: e => { if (e.repeat) return; if (S.playing || S.edit) { if (S.playing) $('#stop').click(); setEdit(false); } else setEdit(true); },
+  editToggle: e => { if (!e.repeat) setEdit(!S.edit); },
+  ...Object.fromEntries(Array.from({ length: 4 }, (_, i) => [`jumpPlay${i}`, () => { stopPlay(); S.row = Math.min(i * 16, curPat().rows - 1); play('pattern', S.row); }])),
+  save, undo: () => undo(true), redo: () => undo(false),
+  viewPattern: () => view('pattern'), viewSample: () => view('sample'), viewStudio: () => view('studio'),
+  rename: () => rename(), pickInst, prevInst: () => selInst(S.inst - 1), nextInst: () => selInst(S.inst + 1),
+  octDown: () => volCol() ? false : octave(S.oct - 1), octUp: () => volCol() ? false : octave(S.oct + 1),
+  ...Object.fromEntries(Array.from({ length: 8 }, (_, i) => [`oct${i}`, () => octave(i)])),
+  stepDown: () => { S.step = (S.step + 16) % 17; refresh(); }, stepUp: () => { S.step = (S.step + 1) % 17; refresh(); },
+  prevOrder: () => goOrd(S.ord - 1), nextOrder: () => goOrd(S.ord + 1),
+  orderUp: () => moveOrd(S.ord, S.ord - 1), orderDown: () => moveOrd(S.ord, S.ord + 1),
+  prevPattern: () => goPat(S.pat - 1), nextPattern: () => goPat(S.pat + 1),
+};
 addEventListener('keydown', e => {
   if ($('#dlg').open || e.target.matches('input,select,textarea')) return;
-  const mod = e.metaKey || e.ctrlKey, go = f => { e.preventDefault(); f(); };
-  if (mod && e.code === 'KeyS') return go(save);
-  if (mod && e.code === 'KeyZ') return go(() => undo(!e.shiftKey));
-  if (e.altKey && !mod) {
-    const v = { Digit1: 'pattern', Digit2: 'sample', Digit3: 'studio' }[e.code]; if (v) return go(() => view(v));
-    if (e.shiftKey && (e.key === 'ArrowLeft' || e.key === 'ArrowRight')) return go(() => moveOrd(S.ord, S.ord + (e.key === 'ArrowLeft' ? -1 : 1)));
-    if (e.key === 'ArrowLeft') return go(() => goOrd(S.ord - 1)); if (e.key === 'ArrowRight') return go(() => goOrd(S.ord + 1));
-  }
   if (e.target.matches('button') && e.target.matches(':focus-visible') && (e.key === 'Enter' || e.code === 'Space')) return;
-  if (e.key === 'Enter' && !e.altKey && !mod) return go(() => S.playing ? stop() : $(e.shiftKey ? '#playPat' : '#playSong').click());
-  const f = { F2: () => rename(), F3: pickInst, F5: () => $('#playSong').click(), F6: () => $('#playPat').click(), F7: () => { stopPlay(); play('song', S.row); }, F8: () => $('#stop').click() }[e.key]; if (f) return go(f);
-  const volCol = S.view === 'pattern' && S.edit && S.col === 3;
-  if (!mod && !volCol && (e.key === '+' || e.key === '-')) return go(() => { S.oct = clamp(S.oct + (e.key === '+' ? 1 : -1), 0, 7); refresh(); });
-  if (S.view === 'pattern') { if (e.code === 'Space' && !mod) return go(() => !e.repeat && setEdit(!S.edit)); keydown(e); return; }
+  if (dispatch(e, actions)) return;
+  if (S.view === 'pattern') { typeKey(e); return; }
   if ((S.view === 'sample' ? sampleKey : studioKey)(e)) return;
-  if (!mod && !e.altKey && !e.repeat && noteKey(e)) e.preventDefault();
+  if (!e.metaKey && !e.ctrlKey && !e.altKey && !e.repeat && noteKey(e)) e.preventDefault();
 });
 
 // ---------- raahaus ----------

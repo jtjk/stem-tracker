@@ -2,6 +2,7 @@
 import { STRIDE, F, OFF } from './engine.js';
 import { $, S, on, emit, hex, clamp, fit, post, editPat, cellAt, curPat, toggleMute, toast, selInst, touch, play, stop, undo, moveChannel } from './core.js';
 import { fi } from './i18n.js';
+import { labels } from './keys.js';
 
 const CW = 118, RH = 14, GUT = 36, HEAD = 22;
 const COLX = [6, 38, 47, 61, 70, 84, 93, 102];       // nuotti, inst×2, vol×2, fx, param×2
@@ -24,7 +25,7 @@ const HINTS = [fi('Nuotti: näppäimet Z–M ja Q–P, 1 tai < = nuotin lopetus,
   fi('Volume 00–40, tai kirjain + arvo: D/U liuku, -/+ hieno, V/S vibrato, P pan, L/R pan-liuku, M liuku nuottiin')];
 export function hint() {
   const c = S.col, d = curPat().data, o = cellAt(S.row, S.ch);
-  if (c === 0) return HINTS[0]; if (c < 3) return HINTS[1]; if (c < 5) return HINTS[3];
+  if (c === 0) return fi`Nuotti: näppäimet Z–M ja Q–P, ${labels('noteOff') || '–'} = nuotin lopetus, ${[labels('octDown'), labels('octUp')].filter(Boolean).join(' / ') || '–'} = oktaavi`; if (c < 3) return HINTS[1]; if (c < 5) return HINTS[3];
   const k = d[o + 3].toString(36).toUpperCase();
   return d[o + 3] || d[o + 4] ? `${k}: ${FX[k] || fi('ei käytössä')}` : fi('Efekti: 0–9, A–Z. Kirjoita tunnus, niin selitys tulee tähän. Koko lista: Lisää… → Ohje');
 }
@@ -216,57 +217,72 @@ addEventListener('blur', () => { for (const k of held.keys()) post({ t: 'off', k
 
 const step = () => { if (!following()) move(S.step); };
 const write = fn => editPat(d => { fn(d, cellAt(S.row, S.ch)); });
-export function keydown(e) {
-  const mod = e.metaKey || e.ctrlKey, k = e.key, R = curPat().rows;
-  const done = () => { e.preventDefault(); return true; };
-  if (mod) {
-    switch (e.code) {
-      case 'KeyC': copy(); toast(fi('Kopioitu')); return done();
-      case 'KeyX': copy(); clear(); return done();
-      case 'KeyV': paste(); return done();
-      case 'KeyA': {
-        const all = S.sel && norm(S.sel), col = all && all.c0 === all.c1 && all.r0 === 0 && all.r1 === R - 1;
-        S.sel = col ? { a: { r: 0, c: 0 }, b: { r: R - 1, c: S.song.channels - 1 } } : { a: { r: 0, c: S.ch }, b: { r: R - 1, c: S.ch } }; S.dirty = true; return done();
-      }
-      case 'ArrowLeft': case 'ArrowRight': if (!e.shiftKey) return false; moveChannel(S.ch, S.ch + (e.code === 'ArrowLeft' ? -1 : 1)); return done();
-      case 'ArrowUp': selInst(S.inst - 1); return done();
-      case 'ArrowDown': selInst(S.inst + 1); return done();
-    }
-    return false;
+// ---------- näppäintoiminnot (keys.js sitoo ne näppäimiin) ----------
+function nav(dr, dc, sh = false) {
+  if (sh && S.sel) { S.row = S.sel.b.r; S.ch = S.sel.b.c; } const from = { r: S.row, c: S.ch };
+  if (sh) S.sel ??= { a: from, b: from }; else S.sel = null;
+  if (dr) move(dr, Math.abs(dr) === 1 && !sh);
+  if (dc) {
+    if (sh) S.ch = clamp(S.ch + dc, 0, S.song.channels - 1);
+    else { S.col += dc; if (S.col < 0) { S.col = 7; S.ch--; } if (S.col > 7) { S.col = 0; S.ch++; } S.ch = (S.ch + S.song.channels) % S.song.channels; }
   }
-  if (e.altKey && (k === 'ArrowUp' || k === 'ArrowDown')) { transpose((k === 'ArrowUp' ? 1 : -1) * (e.shiftKey ? 12 : 1)); return done(); }
-  const nav = { ArrowUp: [-1, 0], ArrowDown: [1, 0], PageUp: [-16, 0], PageDown: [16, 0], Home: [-S.row, 0], End: [R - 1 - S.row, 0], ArrowLeft: [0, -1], ArrowRight: [0, 1] }[k];
-  if (nav) {
-    const sh = e.shiftKey; if (sh && S.sel) { S.row = S.sel.b.r; S.ch = S.sel.b.c; } const from = { r: S.row, c: S.ch };
-    if (sh) S.sel ??= { a: from, b: from }; else S.sel = null;
-    if (nav[0]) move(nav[0], Math.abs(nav[0]) === 1 && !sh);
-    if (nav[1]) {
-      if (sh) S.ch = clamp(S.ch + nav[1], 0, S.song.channels - 1);
-      else { S.col += nav[1]; if (S.col < 0) { S.col = 7; S.ch--; } if (S.col > 7) { S.col = 0; S.ch++; } S.ch = (S.ch + S.song.channels) % S.song.channels; }
-    }
-    if (sh) S.sel = { a: S.sel.a, b: { r: S.row, c: S.ch } };
-    S.dirty = true; emit('cursor'); return done();
+  if (sh) S.sel = { a: S.sel.a, b: { r: S.row, c: S.ch } };
+  S.dirty = true; emit('cursor');
+}
+const cur = () => ({ r: S.row, c: S.ch }), rows = () => curPat().rows;
+const trackSel = () => ({ a: { r: 0, c: S.ch }, b: { r: rows() - 1, c: S.ch } }), whole = () => ({ a: { r: 0, c: 0 }, b: { r: rows() - 1, c: S.song.channels - 1 } });
+const using = (sel, f) => { const keep = S.sel; S.sel = sel; f(); S.sel = keep; S.dirty = true; };
+const pasteAt = (r, c) => { const keep = [S.row, S.ch]; S.row = r; S.ch = c; paste(); [S.row, S.ch] = keep; S.dirty = true; emit('cursor'); };
+const shiftRows = (c0, c1, from, up) => editPat(d => {
+  const R = rows();
+  for (let c = c0; c <= c1; c++) {
+    if (up) for (let r = from; r < R; r++) for (let j = 0; j < F; j++) d[cellAt(r, c) + j] = r + 1 < R ? d[cellAt(r + 1, c) + j] : 0;
+    else for (let r = R - 1; r >= from; r--) for (let j = 0; j < F; j++) d[cellAt(r, c) + j] = r > from ? d[cellAt(r - 1, c) + j] : 0;
   }
-  if (k === 'Tab') { S.ch = (S.ch + (e.shiftKey ? -1 : 1) + S.song.channels) % S.song.channels; S.col = 0; S.dirty = true; emit('cursor'); return done(); }
-  if (k === 'Escape') { S.sel = null; S.dirty = true; return done(); }
-  if (k === 'Delete' || k === 'Backspace') {
-    if (S.sel) { clear(); return done(); }
-    if (!S.edit) return done();
-    if (k === 'Backspace' && e.shiftKey) { // poista rivi raidalta
-      editPat(d => { for (let r = S.row; r < R; r++) for (let j = 0; j < F; j++) d[cellAt(r, S.ch) + j] = r + 1 < R ? d[cellAt(r + 1, S.ch) + j] : 0; }); return done();
-    }
-    write((d, o) => { if (S.col === 0) d[o] = d[o + 1] = 0; else if (S.col < 3) d[o + 1] = 0; else if (S.col < 5) d[o + 2] = 0; else d[o + 3] = d[o + 4] = 0; });
-    step(); return done();
-  }
-  if (k === 'Insert' || (k === 'Enter' && e.altKey)) {
-    if (S.edit) editPat(d => { for (let r = R - 1; r >= S.row; r--) for (let j = 0; j < F; j++) d[cellAt(r, S.ch) + j] = r > S.row ? d[cellAt(r - 1, S.ch) + j] : 0; });
-    return done();
-  }
+});
+const cellEdit = f => { if (!S.edit) return; write(f); step(); };
+export const patternActions = {
+  up: () => nav(-1, 0), down: () => nav(1, 0), left: () => nav(0, -1), right: () => nav(0, 1),
+  pageUp: () => nav(-16, 0), pageDown: () => nav(16, 0), top: () => nav(-S.row, 0), bottom: () => nav(rows() - 1 - S.row, 0),
+  selUp: () => nav(-1, 0, true), selDown: () => nav(1, 0, true), selLeft: () => nav(0, -1, true), selRight: () => nav(0, 1, true),
+  nextCh: () => { S.ch = (S.ch + 1) % S.song.channels; S.col = 0; S.dirty = true; emit('cursor'); },
+  prevCh: () => { S.ch = (S.ch - 1 + S.song.channels) % S.song.channels; S.col = 0; S.dirty = true; emit('cursor'); },
+  ...Object.fromEntries(Array.from({ length: 4 }, (_, i) => [`jump${i}`, () => { S.row = Math.min(i * 16, rows() - 1); S.dirty = true; emit('cursor'); }])),
+  ...Object.fromEntries(Array.from({ length: 16 }, (_, i) => [`ch${i}`, () => { if (i >= S.song.channels) return; S.ch = i; S.col = 0; S.dirty = true; emit('cursor'); }])),
+  selChannel: () => { const a = S.sel && norm(S.sel), col = a && a.c0 === a.c1 && a.r0 === 0 && a.r1 === rows() - 1; S.sel = col ? whole() : trackSel(); S.dirty = true; },
+  markBegin: () => { S.sel = { a: cur(), b: S.sel?.b ?? cur() }; S.dirty = true; },
+  markEnd: () => { S.sel = { a: S.sel?.a ?? cur(), b: cur() }; S.dirty = true; },
+  selClear: () => { S.sel = null; S.dirty = true; },
+  copy: () => { copy(); toast(fi('Kopioitu')); }, cut: () => { copy(); clear(); }, paste: () => paste(),
+  copyTrack: () => using(trackSel(), () => { copy(); toast(fi('Kopioitu')); }), cutTrack: () => using(trackSel(), () => { copy(); clear(); }), pasteTrack: () => pasteAt(0, S.ch),
+  copyPat: () => using(whole(), () => { copy(); toast(fi('Kopioitu')); }), cutPat: () => using(whole(), () => { copy(); clear(); }), pastePat: () => pasteAt(0, 0),
+  transUp: () => transpose(1), transDown: () => transpose(-1), transOctUp: () => transpose(12), transOctDown: () => transpose(-12),
+  transTrackUp: () => using(trackSel(), () => transpose(1)), transTrackDown: () => using(trackSel(), () => transpose(-1)),
+  transPatUp: () => using(whole(), () => transpose(1)), transPatDown: () => using(whole(), () => transpose(-1)),
+  chLeft: () => moveChannel(S.ch, S.ch - 1), chRight: () => moveChannel(S.ch, S.ch + 1),
+  noteOff: e => {
+    if (S.col !== 0 && S.edit) return false; // heksakentässä numero on numero
+    if (S.edit && !e.repeat) { write((d, o) => { d[o] = OFF; d[o + 1] = 0; }); step(); }
+  },
+  clear: () => {
+    if (S.sel) return clear();
+    cellEdit((d, o) => { if (S.col === 0) d[o] = d[o + 1] = 0; else if (S.col < 3) d[o + 1] = 0; else if (S.col < 5) d[o + 2] = 0; else d[o + 3] = d[o + 4] = 0; });
+  },
+  clearCell: () => cellEdit((d, o) => { for (let j = 0; j < F; j++) d[o + j] = 0; }),
+  clearVolFx: () => cellEdit((d, o) => { d[o + 2] = d[o + 3] = d[o + 4] = 0; }),
+  clearFx: () => cellEdit((d, o) => { d[o + 3] = d[o + 4] = 0; }),
+  insRow: () => { if (S.edit) shiftRows(S.ch, S.ch, S.row, false); },
+  delRow: () => { if (S.edit) shiftRows(S.ch, S.ch, S.row, true); },
+  insRowAll: () => { if (S.edit) shiftRows(0, S.song.channels - 1, S.row, false); },
+  delRowAll: () => { if (S.edit) shiftRows(0, S.song.channels - 1, S.row, true); },
+  delPrev: () => { if (!S.edit || S.row === 0) return; S.row--; shiftRows(S.ch, S.ch, S.row, true); S.dirty = true; emit('cursor'); },
+};
+
+// nuotit ja heksaluvut: ne eivät ole sidottavia toimintoja vaan kirjoittamista
+export function typeKey(e) {
+  if (e.metaKey || e.ctrlKey || e.altKey) return false;
+  const k = e.key, done = () => { e.preventDefault(); return true; };
   if (S.col === 0 || !S.edit) {
-    if (e.code === 'Digit1' || e.code === 'IntlBackslash' || e.code === 'Backquote') {
-      if (S.edit && !e.repeat) { write((d, o) => { d[o] = OFF; d[o + 1] = 0; }); step(); }
-      return done();
-    }
     if (e.repeat && KEYS[e.code] != null) return done();
     const n = noteKey(e);
     if (n) { if (S.edit) { write((d, o) => { d[o] = n; d[o + 1] = S.inst; }); step(); } return done(); }

@@ -16,6 +16,7 @@ It's a toy project. The UI is in **English and Finnish**: it follows the browser
 - **Tracker copy**: turns a recording into a pattern-based tracker song that sums back to the original sample-for-sample, ready for remixing
 - **Compact** and **Chop**: merge similar bars into a compact remix version, or chop bars into per-row slices
 - Optional AI features (see below)
+- Key maps for **Stem Tracker**, **FastTracker II** and **Impulse Tracker / Scream Tracker 3**, plus your own bindings
 
 ## Requirements
 
@@ -28,6 +29,19 @@ It's a toy project. The UI is in **English and Finnish**: it follows the browser
     ./server.py              # opens http://localhost:8303
 
 No build step: edit a file and reload the page.
+
+## Keys
+
+*More… → Keys…* picks a key map and lets you rebind any action: click a key to remove it, + to add one. Your changes are saved in the browser.
+
+- **Stem Tracker** (default): Enter plays and stops, Space toggles edit mode, F5–F8 play/stop, Cmd/Ctrl+C X V Z.
+- **FastTracker II**: Right Ctrl (or Right Cmd on a Mac) plays the song, Right Alt/Option plays the pattern, Right Shift records, Space stops or enters edit mode,
+  F1–F7 select the octave, F9–F12 jump within the pattern, Alt+Q…K jump to channels 1–16, Shift/Ctrl/Alt+F1–F5 do track/pattern/block transpose, cut, copy and paste,
+  Caps Lock or `<` is note off, ` changes the edit step, and Delete/Insert/Backspace work as in FT2.
+- **Impulse Tracker / Scream Tracker 3**: F5–F8 play/stop, F2/F3 switch views, Alt+B/E/L/U mark blocks, Alt+C/Z/P copy, cut and paste, Alt+Q/A transpose,
+  1 or ` is note off, `.` clears a field, Delete/Insert remove and add rows.
+
+On a Mac the F keys may need Fn, and the browser keeps a few shortcuts for itself (such as Cmd+W and Cmd+Q).
 
 ## Browsers
 

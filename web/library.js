@@ -2,7 +2,6 @@
 import { newSong, newInst, stkEncode, stkDecode } from './formats.js';
 import { S, ctx, hex, esc, btn, toast, dialog, curInst, setInst, selInst, freeSlot, monoIfSame, pushUndo } from './core.js';
 import { demoSong } from './demo.js';
-import EN from './en.js';
 import { fi } from './i18n.js';
 
 const api = async (p = '', o) => { const r = await fetch('/api/samples' + p, o); if (!r.ok) throw Error((await r.json()).error); return r; };
@@ -64,7 +63,7 @@ export async function openLibrary() {
       await store(i); await draw(); toast(fi`"${i.name}" on nyt kirjastossa`);
     }), fi('Listassa valittuna oleva sample')));
     if (every.length) act.append(btn(fi`Lisää kaikki ${every.length} "joka biisiin" -samplea tähän biisiin`, run(async () => { const have = new Set(S.song.insts.filter(Boolean).map(x => x.name)), m = await addToSong(every.filter(x => !have.has(label(x.file))).map(x => x.file)); toast(m.length ? fi`${m.length} samplea lisätty` : fi('Ne ovat jo tässä biisissä')); })));
-    const have = new Set(items.map(x => x.file)), basics = demoSong().insts.filter(x => x && !have.has(x.name + '.stk') && !Object.keys(EN).some(k => EN[k] === x.name && have.has(k + '.stk')));
+    const have = new Set(items.map(x => x.file)), basics = demoSong().insts.filter(x => x && !have.has(x.name + '.stk'));
     if (basics.length) act.append(btn(fi('Lisää kirjastoon perussamplet: ') + basics.map(x => x.name).join(', '), run(async () => { for (const x of basics) await store(x); await draw(); }), fi('Samat samplet kuin demobiisissä')));
   };
   d.querySelector('.end').append(btn(fi('Sulje'), () => d.close()));

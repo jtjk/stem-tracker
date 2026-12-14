@@ -1,0 +1,16 @@
+library/
+songs/
+varmuuskopiot/
+__pycache__/
+.DS_Store
+# samplekirjasto: vain mukana tulevat perussamplet repoon, omat jäävät pois
+samples/*
+!samples/avohaitsu.stk
+!samples/basari.stk
+!samples/basso.stk
+!samples/bassojyrinä.stk
+!samples/haitsu.stk
+!samples/liidi.stk
+!samples/matto.stk
+!samples/pulssi.stk
+!samples/virveli.stk

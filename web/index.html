@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="fi"><head><meta charset="utf-8"><title>Stem Tracker</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 8 8' shape-rendering='crispEdges'><path fill='%2312110f' d='M0 0h8v8H0z'/><path fill='%23f0a43a' d='M1 5h1v2H1zM3 2h1v5H3z'/><path fill='%236fc3b2' d='M5 4h1v3H5z'/></svg>">
+<link rel="stylesheet" href="style.css"></head>
+<body>
+<header>
+  <section class="panel" id="brand">
+    <h1>STEM<b>TRACKER</b></h1>
+    <label class="row"><span>Biisi</span><input id="title" class="well grow" maxlength="40" spellcheck="false"></label>
+    <div class="grid2">
+      <button id="playSong" title="Enter tai F5">▶ Biisi</button><button id="playPat" title="Shift+Enter tai F6">▶ Pattern</button>
+      <button id="stop" title="F8">■ Seis</button><button id="edit" class="rec" title="Välilyönti">● Editoi</button>
+    </div>
+    <div class="grid3">
+      <button id="save" title="Cmd+S">Tallenna</button><button id="open">Avaa…</button><button id="more">Lisää…</button>
+    </div>
+  </section>
+  <section class="panel" id="songbox">
+    <div class="cols">
+      <div id="orderBox"><div class="cap">Soittolista</div><div id="order" class="well list"></div>
+        <div class="grid4"><button id="oIns" title="Lisää sama pattern soittolistaan">+</button><button id="oDel" title="Poista rivi soittolistasta">–</button><button id="oNew" title="Uusi tyhjä pattern soittolistaan">Uusi</button><button id="oDup" title="Kopioi pattern uudeksi ja lisää soittolistaan">Kopio</button></div></div>
+      <div id="params"></div>
+    </div>
+  </section>
+  <section class="panel grow" id="scopeBox"><canvas id="scopes" class="well" title="Klikkaa: mykistä. Alt+klikkaa: soolo."></canvas></section>
+  <section class="panel" id="instBox">
+    <div id="insts" class="well list"></div>
+    <div class="iBtns"><button id="iLoad" title="Tuo äänitiedostoja sampleiksi">Tuo…</button><button id="iName" title="F2 tai hiiren oikea nappi listassa">Nimeä</button><button id="iSwap" title="Siirrä sample toiseen paikkaan">Siirrä…</button><button id="iClr">Tyhjennä</button><button id="iLib" title="Kaikille biiseille yhteiset samplet">Samplekirjasto…</button></div>
+  </section>
+</header>
+<nav>
+  <button data-view="pattern" title="Alt+1">Pattern</button><button data-view="sample" title="Alt+2">Sample</button><button data-view="studio" title="Alt+3">Studio</button>
+  <span id="hint"></span><span id="selBar" hidden></span><button id="recBadge" class="rec on" hidden></button>
+</nav>
+<main>
+  <div id="v-pattern" class="view"><canvas id="pat" tabindex="-1"></canvas></div>
+  <div id="v-sample" class="view" hidden>
+    <canvas id="wave" class="well"></canvas>
+    <div id="smpCtl"></div>
+  </div>
+  <div id="v-studio" class="view" hidden>
+    <aside class="panel" id="lib">
+      <div class="cap">1. Äänitä tai tuo</div>
+      <select id="recSrc" class="well"></select>
+      <div class="grid2"><button id="rec" class="rec">● Äänitä</button><button id="imp">Tuo tiedosto…</button></div>
+      <div class="cap">2. Erottele raidat</div>
+      <select id="model" class="well"><option value="4">4 raitaa, nopea</option><option value="4ft">4 raitaa, tarkka</option><option value="6">6 raitaa (kitara, piano)</option></select>
+      <button id="sep">Erottele</button><div id="prog" class="well" hidden><i></i><span></span></div>
+      <div class="row"><span class="grow">Levykirjasto</span><button id="takeDel" title="Poistaa avoinna olevan äänitteen raitoineen">Poista</button></div>
+      <div id="takes" class="well list grow"></div>
+    </aside>
+    <div id="recNow" hidden>
+      <div id="recTime">0:00.00</div><canvas id="recMeter" class="well"></canvas><div id="recMsg"></div>
+      <button id="recStop" class="rec on">■ Lopeta ja tallenna</button>
+    </div>
+    <div id="deck">
+      <div class="panel bar" id="deckCtl"></div>
+      <canvas id="over" class="well"></canvas>
+      <div id="lanes"></div>
+    </div>
+  </div>
+</main>
+<footer id="status"></footer>
+<div id="toast" role="status"></div>
+<dialog id="dlg" class="panel"></dialog>
+<input type="file" id="file" multiple hidden>
+<script type="module" src="main.js"></script>
+</body></html>

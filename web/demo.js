@@ -1,6 +1,7 @@
 // Demobiisi: kaikki samplet syntetisoidaan lennossa
 import { STRIDE, F } from './engine.js';
 import { newSong, newInst, newPattern } from './formats.js';
+import { fi } from './i18n.js';
 
 const SR = 44100, C4 = 261.63;
 const gen = (sec, fn) => Float32Array.from({ length: sec * SR | 0 }, (_, i) => fn(i / SR, i));
@@ -17,21 +18,21 @@ function rumble() {
   for (let k = 0; k < 70; k++) { const f = 24 + rnd() ** 1.4 * 110; add(Math.round(f * 4), 0.13, rnd() * 6.28); }                                        // epäsäännöllinen murina
   for (let i = 0; i < n; i++) x[i] = Math.tanh(x[i] * (0.62 + 0.16 * Math.sin(w * 2 * i) + 0.09 * Math.sin(w * 5 * i + 1)));                                 // hidas kumpuilu ja lämmin särö
   let m = 0; for (const v of x) m = Math.max(m, Math.abs(v));
-  const i = newInst('bassojyrinä', x.map(v => v / m * 0.95), null, sr); i.loop = 1; i.vol = 52; i.adsr = { a: 5, d: 0, s: 64, r: 25 }; i.env = { p: [[0, 0], [5, 64], [30, 0]], sus: 1, ls: null, le: null }; return i;
+  const i = newInst(fi('bassojyrinä'), x.map(v => v / m * 0.95), null, sr); i.loop = 1; i.vol = 52; i.adsr = { a: 5, d: 0, s: 64, r: 25 }; i.env = { p: [[0, 0], [5, 64], [30, 0]], sus: 1, ls: null, le: null }; return i;
 }
 
 export function demoSong() {
-  const s = newSong(); s.title = 'Saariston yö'; s.bpm = 124; s.channels = 8;
+  const s = newSong(); s.title = fi('Saariston yö'); s.bpm = 124; s.channels = 8;
   let ph = 0, lp = 0, hp = 0;
-  const kick = newInst('basari', gen(0.32, t => { ph += (46 + 190 * Math.exp(-t * 38)) / SR; return Math.sin(ph * 2 * Math.PI) * Math.exp(-t * 9) * Math.min(1, (0.32 - t) * 60); }));
-  const snare = newInst('virveli', gen(0.22, t => { const n = noise(); lp += (n - lp) * 0.6; return (lp * 0.75 * Math.exp(-t * 19) + Math.sin(t * 2 * Math.PI * 190) * 0.5 * Math.exp(-t * 28)); })); snare.vol = 52;
-  const hat = newInst('haitsu', gen(0.07, t => { const n = noise(); hp = 0.2 * hp + n - (hat0.p || 0); hat0.p = n; return hp * 0.4 * Math.exp(-t * 60); })); hat.vol = 34; hat.pan = 150;
-  const open = newInst('avohaitsu', gen(0.28, t => { const n = noise(), x = n - (hat0.p || 0); hat0.p = n; return x * 0.35 * Math.exp(-t * 14); })); open.vol = 30; open.pan = 110;
-  const bass = looped('basso', cyc(168, x => { let y = 0; for (let k = 1; k < 9; k++) y += Math.sin(2 * Math.PI * k * x) / k * Math.exp(-k * 0.22); return y * 0.6; }), C4, env([0, 64], [12, 40], [16, 0]), 58);
-  const chip = looped('pulssi', cyc(96, x => x < 0.25 ? 0.55 : -0.18), C4, env([0, 64], [4, 34], [22, 12], [30, 0]), 26); chip.pan = 84;
-  const lead = looped('liidi', cyc(168, x => { let y = 0; for (let k = 1; k < 16; k += 2) y += Math.sin(2 * Math.PI * k * x) / k * Math.exp(-k * 0.08); return y * 0.6; }), C4, env([0, 0], [1, 64], [10, 46], [34, 0]), 34); lead.pan = 160;
+  const kick = newInst(fi('basari'), gen(0.32, t => { ph += (46 + 190 * Math.exp(-t * 38)) / SR; return Math.sin(ph * 2 * Math.PI) * Math.exp(-t * 9) * Math.min(1, (0.32 - t) * 60); }));
+  const snare = newInst(fi('virveli'), gen(0.22, t => { const n = noise(); lp += (n - lp) * 0.6; return (lp * 0.75 * Math.exp(-t * 19) + Math.sin(t * 2 * Math.PI * 190) * 0.5 * Math.exp(-t * 28)); })); snare.vol = 52;
+  const hat = newInst(fi('haitsu'), gen(0.07, t => { const n = noise(); hp = 0.2 * hp + n - (hat0.p || 0); hat0.p = n; return hp * 0.4 * Math.exp(-t * 60); })); hat.vol = 34; hat.pan = 150;
+  const open = newInst(fi('avohaitsu'), gen(0.28, t => { const n = noise(), x = n - (hat0.p || 0); hat0.p = n; return x * 0.35 * Math.exp(-t * 14); })); open.vol = 30; open.pan = 110;
+  const bass = looped(fi('basso'), cyc(168, x => { let y = 0; for (let k = 1; k < 9; k++) y += Math.sin(2 * Math.PI * k * x) / k * Math.exp(-k * 0.22); return y * 0.6; }), C4, env([0, 64], [12, 40], [16, 0]), 58);
+  const chip = looped(fi('pulssi'), cyc(96, x => x < 0.25 ? 0.55 : -0.18), C4, env([0, 64], [4, 34], [22, 12], [30, 0]), 26); chip.pan = 84;
+  const lead = looped(fi('liidi'), cyc(168, x => { let y = 0; for (let k = 1; k < 16; k += 2) y += Math.sin(2 * Math.PI * k * x) / k * Math.exp(-k * 0.08); return y * 0.6; }), C4, env([0, 0], [1, 64], [10, 46], [34, 0]), 34); lead.pan = 160;
   const N = 168 * 64, padW = cyc(N, x => { let y = 0; for (const [m, a] of [[64, 1], [63, 0.8], [65, 0.8], [128, 0.4], [127, 0.3], [192, 0.2], [193, 0.15]]) y += Math.sin(2 * Math.PI * m * x + m) * a; return y * 0.22; });
-  const pad = looped('matto', padW, C4 / 64, env([0, 0], [24, 64], [60, 0]), 30); pad.pan = 128;
+  const pad = looped(fi('matto'), padW, C4 / 64, env([0, 0], [24, 64], [60, 0]), 30); pad.pan = 128;
   [null, kick, snare, hat, open, bass, chip, lead, pad].forEach((x, i) => { s.insts[i] = x; });
 
   s.insts[9] = rumble();

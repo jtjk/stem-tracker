@@ -1,6 +1,7 @@
 // Yhteinen tila, ääni-ikkuna moottoriin, undo ja pienet UI-apurit
 import { STRIDE, F } from './engine.js';
 import { newPattern, newInst } from './formats.js';
+import { fi } from './i18n.js';
 
 export const $ = s => document.querySelector(s);
 export const S = {
@@ -21,7 +22,7 @@ export async function initAudio() {
   await ctx.audioWorklet.addModule('worklet.js');
   node = new AudioWorkletNode(ctx, 'tracker', { numberOfInputs: 0, outputChannelCount: [2] });
   node.connect(ctx.destination);
-  node.onprocessorerror = () => toast('Äänimoottori kaatui. Tallenna biisi ja lataa sivu uudelleen.', true);
+  node.onprocessorerror = () => toast(fi('Äänimoottori kaatui. Tallenna biisi ja lataa sivu uudelleen.'), true);
   node.port.onmessage = ({ data }) => {
     queue.push(...data.ev); S.scopes = data.sc; S.voices = data.pos; S.live = data;
   };
@@ -75,7 +76,7 @@ export function undoGroup(fn) { // kaikki muutokset yhdellä Cmd+Z:lla
 }
 export function undo(back = true) {
   const a = (back ? undos : redos).pop();
-  if (!a) return toast(back ? 'Ei kumottavaa' : 'Ei palautettavaa');
+  if (!a) return toast(back ? fi('Ei kumottavaa') : fi('Ei palautettavaa'));
   (back ? redos : undos).push(a); a[back ? 0 : 1](); touch();
 }
 export function loadSong(song) {
@@ -111,7 +112,7 @@ export const cellAt = (r, c) => (r * STRIDE + c) * F;
 export function resizePat(rows) { editPat((d) => { const p = newPattern(rows); p.data.set(d.subarray(0, p.data.length)); return p; }); S.row = Math.min(S.row, rows - 1); }
 export function addPattern(copyOf) {
   const src = S.song.patterns[copyOf], i = S.song.patterns.length;
-  if (i > 255) { toast('Patternit loppuivat (256)', true); return S.pat; }
+  if (i > 255) { toast(fi('Patternit loppuivat (256)'), true); return S.pat; }
   const p = newPattern(src ? src.rows : curPat().rows); if (src) p.data.set(src.data);
   S.song.patterns.push(p); post({ t: 'pat', i, pat: p }); touch();
   return i;
@@ -142,12 +143,12 @@ export async function loadSamples(files, at = S.inst) {
     try {
       const { L, R } = await decode(f);
       const slot = n === 0 ? at : freeSlot(at + 1) || freeSlot();
-      if (!slot) { toast('Instrumenttipaikat täynnä', true); break; }
+      if (!slot) { toast(fi('Instrumenttipaikat täynnä'), true); break; }
       setInst(slot, newInst(f.name.replace(/\.\w+$/, '').slice(0, 28), L, monoIfSame(L, R))); n++;
       if (n === 1) selInst(slot);
-    } catch { toast(`${f.name}: en saanut ääntä auki`, true); }
+    } catch { toast(fi`${f.name}: en saanut ääntä auki`, true); }
   }
-  if (n) toast(n === 1 ? `Sample paikassa ${hex(at)}` : `${n} samplea tuotu`);
+  if (n) toast(n === 1 ? fi`Sample paikassa ${hex(at)}` : fi`${n} samplea tuotu`);
 }
 
 // ---------- UI-apurit ----------
@@ -156,7 +157,7 @@ export function toast(msg, err) { const t = $('#toast'); t.textContent = msg; t.
 export function btn(label, fn, title = '', cls = '') { const b = document.createElement('button'); b.textContent = label; b.title = title; b.className = cls; b.onclick = fn; return b; }
 export function spin(label, { get, set, min, max, step = 1, fmt = String, parse = parseFloat, title = '' }) {
   const el = document.createElement('div'); el.className = 'spin'; el.title = title;
-  el.innerHTML = `<span>${label}</span><input class="well" spellcheck="false" aria-label="${label}"><button tabindex="-1" aria-label="${label} pienemmäksi">–</button><button tabindex="-1" aria-label="${label} suuremmaksi">+</button>`;
+  el.innerHTML = fi`<span>${label}</span><input class="well" spellcheck="false" aria-label="${label}"><button tabindex="-1" aria-label="${label} pienemmäksi">–</button><button tabindex="-1" aria-label="${label} suuremmaksi">+</button>`;
   const [, inp, dn, up] = el.children;
   el.refresh = () => { const v = get(); if (document.activeElement !== inp) inp.value = v == null ? '' : fmt(v); };
   const put = v => { if (!Number.isNaN(v) && get() != null) set(clamp(v, min, typeof max === 'function' ? max() : max)); el.refresh(); };

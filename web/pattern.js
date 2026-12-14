@@ -1,6 +1,7 @@
 // Pattern-editori: piirto canvasille ja FT2-tyylinen näppäimistö
 import { STRIDE, F, OFF } from './engine.js';
 import { $, S, on, emit, hex, clamp, fit, post, editPat, cellAt, curPat, toggleMute, toast, selInst, touch, play, stop, undo, moveChannel } from './core.js';
+import { fi } from './i18n.js';
 
 const CW = 118, RH = 14, GUT = 36, HEAD = 22;
 const COLX = [6, 38, 47, 61, 70, 84, 93, 102];       // nuotti, inst×2, vol×2, fx, param×2
@@ -12,20 +13,20 @@ const KEYS = {}; 'KeyZ KeyS KeyX KeyD KeyC KeyV KeyG KeyB KeyH KeyN KeyJ KeyM Co
 'KeyQ Digit2 KeyW Digit3 KeyE KeyR Digit5 KeyT Digit6 KeyY Digit7 KeyU KeyI Digit9 KeyO Digit0 KeyP BracketLeft Equal BracketRight'.split(' ').forEach((k, i) => KEYS[k] = i + 12);
 
 export const FX = {
-  0: 'Arpeggio: 0xy soittaa vuorotellen nuottia, +x ja +y puolisävelaskelta', 1: 'Liuku ylös nopeudella xx', 2: 'Liuku alas nopeudella xx',
-  3: 'Liuku kohti rivin nuottia nopeudella xx (nuotti ei ala alusta)', 4: 'Vibrato: x nopeus, y syvyys', 5: 'Liuku nuottiin jatkuu + volume: x ylös, y alas',
-  6: 'Vibrato jatkuu + volume: x ylös, y alas', 7: 'Tremolo: x nopeus, y syvyys', 8: 'Panorointi: 00 vasen, 80 keski, FF oikea', 9: 'Aloita sample kohdasta xx × 256 näytettä',
-  A: 'Volumen liuku: x ylös tai y alas', B: 'Hyppää soittolistan riville xx', C: 'Volume 00–40', D: 'Katkaise pattern, jatka seuraavan riviltä xx (desimaali)',
-  E: 'E1/E2 hieno liuku · E6x looppi · E9x retrigger · EAx/EBx volume ± · ECx katkaise · EDx viivästä · EEx toista rivi', F: '01–1F nopeus (tickiä/rivi), 20–FF tempo (BPM)',
-  G: 'Kokonaisvolume 00–40', H: 'Kokonaisvolumen liuku: x ylös, y alas', K: 'Nuotin päästö tickillä xx', L: 'Verhokäyrän kohta xx', P: 'Panoroinnin liuku: x oikealle, y vasemmalle', R: 'Multi-retrigger: x volumen muutos, y tickiväli', X: 'X1y / X2y erittäin hieno liuku', Z: 'Aloita kohdasta xx/256: tahdissa Z00 1. isku, Z40 2. isku, Z80 3. isku, ZC0 4. isku, rivi kerrallaan +10',
+  0: fi('Arpeggio: 0xy soittaa vuorotellen nuottia, +x ja +y puolisävelaskelta'), 1: fi('Liuku ylös nopeudella xx'), 2: fi('Liuku alas nopeudella xx'),
+  3: fi('Liuku kohti rivin nuottia nopeudella xx (nuotti ei ala alusta)'), 4: fi('Vibrato: x nopeus, y syvyys'), 5: fi('Liuku nuottiin jatkuu + volume: x ylös, y alas'),
+  6: fi('Vibrato jatkuu + volume: x ylös, y alas'), 7: fi('Tremolo: x nopeus, y syvyys'), 8: fi('Panorointi: 00 vasen, 80 keski, FF oikea'), 9: fi('Aloita sample kohdasta xx × 256 näytettä'),
+  A: fi('Volumen liuku: x ylös tai y alas'), B: fi('Hyppää soittolistan riville xx'), C: 'Volume 00–40', D: fi('Katkaise pattern, jatka seuraavan riviltä xx (desimaali)'),
+  E: fi('E1/E2 hieno liuku · E6x looppi · E9x retrigger · EAx/EBx volume ± · ECx katkaise · EDx viivästä · EEx toista rivi'), F: fi('01–1F nopeus (tickiä/rivi), 20–FF tempo (BPM)'),
+  G: fi('Kokonaisvolume 00–40'), H: fi('Kokonaisvolumen liuku: x ylös, y alas'), K: fi('Nuotin päästö tickillä xx'), L: fi('Verhokäyrän kohta xx'), P: fi('Panoroinnin liuku: x oikealle, y vasemmalle'), R: fi('Multi-retrigger: x volumen muutos, y tickiväli'), X: fi('X1y / X2y erittäin hieno liuku'), Z: fi('Aloita kohdasta xx/256: tahdissa Z00 1. isku, Z40 2. isku, Z80 3. isku, ZC0 4. isku, rivi kerrallaan +10'),
 };
-const HINTS = ['Nuotti: näppäimet Z–M ja Q–P, 1 tai < = nuotin lopetus, +/– oktaavi', 'Instrumentin numero (heksana)', null,
-  'Volume 00–40, tai kirjain + arvo: D/U liuku, -/+ hieno, V/S vibrato, P pan, L/R pan-liuku, M liuku nuottiin'];
+const HINTS = [fi('Nuotti: näppäimet Z–M ja Q–P, 1 tai < = nuotin lopetus, +/– oktaavi'), fi('Instrumentin numero (heksana)'), null,
+  fi('Volume 00–40, tai kirjain + arvo: D/U liuku, -/+ hieno, V/S vibrato, P pan, L/R pan-liuku, M liuku nuottiin')];
 export function hint() {
   const c = S.col, d = curPat().data, o = cellAt(S.row, S.ch);
   if (c === 0) return HINTS[0]; if (c < 3) return HINTS[1]; if (c < 5) return HINTS[3];
   const k = d[o + 3].toString(36).toUpperCase();
-  return d[o + 3] || d[o + 4] ? `${k}: ${FX[k] || 'ei käytössä'}` : 'Efekti: 0–9, A–Z. Kirjoita tunnus, niin selitys tulee tähän. Koko lista: Lisää… → Ohje';
+  return d[o + 3] || d[o + 4] ? `${k}: ${FX[k] || fi('ei käytössä')}` : fi('Efekti: 0–9, A–Z. Kirjoita tunnus, niin selitys tulee tähän. Koko lista: Lisää… → Ohje');
 }
 
 const cv = $('#pat');
@@ -45,7 +46,7 @@ const visCh = () => Math.max(1, Math.floor((cv.clientWidth - GUT) / CW));
 export function instAt(c, r = S.row) {
   const d = curPat().data, R = curPat().rows; for (let k = r; k >= 0; k--) { const i = d[cellAt(k, c) + 1]; if (i) return i; } for (let k = r + 1; k < R; k++) { const i = d[cellAt(k, c) + 1]; if (i) return i; } return 0;
 }
-export function pickInst() { const i = instAt(S.ch); if (!i) return toast('Tällä raidalla ei ole sampleja tässä patternissa'); selInst(i); toast(`${hex(i)} ${S.song.insts[i]?.name || 'tyhjä paikka'}`); }
+export function pickInst() { const i = instAt(S.ch); if (!i) return toast(fi('Tällä raidalla ei ole sampleja tässä patternissa')); selInst(i); toast(`${hex(i)} ${S.song.insts[i]?.name || fi('tyhjä paikka')}`); }
 export function draw() {
   const [g, w, h] = fit(cv), s = S.song, p = curPat(), d = p.data, vis = visCh();
   settle();
@@ -83,7 +84,7 @@ export function draw() {
     const x = GUT + (c - first) * CW;
     g.fillStyle = '#35312a'; g.fillRect(x, HEAD, 1, h);
     g.fillStyle = '#6d6454'; g.fillRect(x, 0, 2, HEAD); g.fillStyle = '#ded6c5'; g.fillRect(x + 2, 0, 2, HEAD);
-    g.fillStyle = S.mute[c] ? '#857b68' : '#1c1914'; const k = instAt(c), nm = S.mute[c] ? 'mykkä' : k ? S.song.insts[k]?.name || hex(k) : ''; g.fillText(nm ? `${c + 1} ${nm}`.slice(0, 12) : `Raita ${c + 1}`, x + 8, 15);
+    g.fillStyle = S.mute[c] ? '#857b68' : '#1c1914'; const k = instAt(c), nm = S.mute[c] ? fi('mykkä') : k ? S.song.insts[k]?.name || hex(k) : ''; g.fillText(nm ? `${c + 1} ${nm}`.slice(0, 12) : fi`Raita ${c + 1}`, x + 8, 15);
   }
   g.fillStyle = '#6d6454'; g.fillRect(0, HEAD - 2, w, 2); g.fillRect(right, HEAD, 1, h);
   if (carry?.on) {
@@ -114,7 +115,7 @@ function carryDrop(dup) {
     for (const [r, c, x] of cells) if (r + dr >= 0 && r + dr < p.rows && c + dc >= 0 && c + dc < n) d.set(x, cellAt(r + dr, c + dc));
   });
   const t = dropAt(), one = a.r0 === a.r1 && a.c0 === a.c1; S.ch = clamp(t.c0, 0, n - 1); if (!(S.playing && S.follow)) S.row = clamp(t.r0, 0, curPat().rows - 1); seen = { row: S.row, ch: S.ch };
-  S.sel = one ? null : { a: { r: clamp(t.r0, 0, curPat().rows - 1), c: S.ch }, b: { r: clamp(t.r1, 0, curPat().rows - 1), c: clamp(t.c1, 0, n - 1) } }; toast(dup ? 'Kopioitu' : 'Siirretty');
+  S.sel = one ? null : { a: { r: clamp(t.r0, 0, curPat().rows - 1), c: S.ch }, b: { r: clamp(t.r1, 0, curPat().rows - 1), c: clamp(t.c1, 0, n - 1) } }; toast(dup ? fi('Kopioitu') : fi('Siirretty'));
 }
 let drag = null, head = null, ptr = null; // head: raidan raahaus otsikosta, pelkkä klikkaus mykistää
 const gapAt = e => clamp(first + Math.round((e.clientX - cv.getBoundingClientRect().left - GUT) / CW), 0, S.song.channels);
@@ -132,9 +133,9 @@ function track() {
   const p = at(ptr); S.dirty = true;
   if (carry) {
     carry.dr = p.r - carry.from.r; carry.dc = p.c - carry.from.c; if (carry.dr || carry.dc) carry.on = true; carry.dup = !ptr.shiftKey; cv.style.cursor = carry.on ? (carry.dup ? 'copy' : 'move') : '';
-    if (carry.on) emit('status', carry.dup ? 'Pudota kopio tähän. Pidä myös Shift pohjassa, niin merkinnät siirtyvät.' : 'Pudota tähän: merkinnät siirtyvät');
+    if (carry.on) emit('status', carry.dup ? fi('Pudota kopio tähän. Pidä myös Shift pohjassa, niin merkinnät siirtyvät.') : fi('Pudota tähän: merkinnät siirtyvät'));
   } else if (drag && (drag.moved || p.r !== drag.a.r || p.c !== drag.a.c)) {
-    drag.moved = true; S.sel = { a: drag.a, b: p }; const n = norm(S.sel); emit('status', `Valittu ${n.r1 - n.r0 + 1} riviä, ${n.c1 - n.c0 + 1} ${n.c1 > n.c0 ? 'raitaa' : 'raita'}`);
+    drag.moved = true; S.sel = { a: drag.a, b: p }; const n = norm(S.sel); emit('status', fi`Valittu ${n.r1 - n.r0 + 1} riviä, ${n.c1 - n.c0 + 1} ${n.c1 > n.c0 ? fi('raitaa') : fi('raita')}`);
   }
 }
 let edgeAt = 0, sideAt = 0;
@@ -155,7 +156,7 @@ cv.onpointermove = e => {
       const b = cv.getBoundingClientRect(), n = S.song.channels - visCh();
       if (e.clientX > b.right - 24 && first < n) first++; else if (e.clientX < b.left + GUT && first > 0) first--;
       head.to = gapAt(e); head.only = e.shiftKey; S.dirty = true;
-      emit('status', head.only ? `Raita ${head.c + 1} siirtyy vain patternissa ${hex(S.pat)}` : `Raita ${head.c + 1} siirtyy koko biisissä. Pidä Shift pohjassa, jos haluat siirtää sen vain tässä patternissa.`);
+      emit('status', head.only ? fi`Raita ${head.c + 1} siirtyy vain patternissa ${hex(S.pat)}` : fi`Raita ${head.c + 1} siirtyy koko biisissä. Pidä Shift pohjassa, jos haluat siirtää sen vain tässä patternissa.`);
     }
     return;
   }
@@ -192,7 +193,7 @@ function copy() {
 }
 const clear = () => { const a = area(); editPat(d => { for (let r = a.r0; r <= a.r1; r++) d.fill(0, cellAt(r, a.c0), cellAt(r, a.c1) + F); }); };
 function paste() {
-  if (!clip) return toast('Leikepöytä on tyhjä');
+  if (!clip) return toast(fi('Leikepöytä on tyhjä'));
   editPat((d, p) => clip.rows.forEach((row, i) => { if (S.row + i < p.rows) d.set(row.subarray(0, Math.min(clip.w, STRIDE - S.ch) * F), cellAt(S.row + i, S.ch)); }));
   move(clip.h * 1 % curPat().rows);
 }
@@ -220,7 +221,7 @@ export function keydown(e) {
   const done = () => { e.preventDefault(); return true; };
   if (mod) {
     switch (e.code) {
-      case 'KeyC': copy(); toast('Kopioitu'); return done();
+      case 'KeyC': copy(); toast(fi('Kopioitu')); return done();
       case 'KeyX': copy(); clear(); return done();
       case 'KeyV': paste(); return done();
       case 'KeyA': {

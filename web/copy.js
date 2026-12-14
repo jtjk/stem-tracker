@@ -2,6 +2,7 @@
 import { STRIDE, F } from './engine.js';
 import { newSong, newInst, newPattern } from './formats.js';
 import { ctx, btn, spin, dialog, toast, loadSong, emit, monoIfSame, clamp } from './core.js';
+import { fi } from './i18n.js';
 
 const SR = 44100, HOP = 256, SPEED = 6;
 export const MAXBARS = 96; // yksi kosketin per tahti, C-0 on ensimmäinen
@@ -48,8 +49,8 @@ function letters(T) { // samankaltaisille tahdeille sama kirjain
 export function buildCopy(title, lanes, bpm, t0, beats) {
   const n = lanes[0].L.length, rows = beats * 4, tick = SR * 2.5 / bpm, unit = rows * SPEED * tick, lead = Math.round(((unit - (t0 * SR) % unit) % unit + unit) % unit) % Math.round(unit), count = Math.ceil((n + lead) / unit);
   const cut = k => Math.ceil(k * rows * SPEED * tick - 1e-6), s = newSong(), per = Math.max(1, Math.round(64 / rows)); // samat pyöristykset kuin soittomoottorissa, joten palat osuvat näytteelleen peräkkäin
-  Object.assign(s, { title: title.slice(0, 34) + ' kopio', bpm, speed: SPEED, channels: Math.max(8, lanes.length), order: [], patterns: [] });
-  if (Math.ceil(count / MAXBARS) * lanes.length > 120) throw Error('Äänite on liian pitkä näin lyhyiksi pätkiksi. Valitse tahti kerrallaan.');
+  Object.assign(s, { title: title.slice(0, 34) + fi(' kopio'), bpm, speed: SPEED, channels: Math.max(8, lanes.length), order: [], patterns: [] });
+  if (Math.ceil(count / MAXBARS) * lanes.length > 120) throw Error(fi('Äänite on liian pitkä näin lyhyiksi pätkiksi. Valitse tahti kerrallaan.'));
   for (let a = 0; a < count; a += per) { s.patterns.push(newPattern(Math.min(per, count - a) * rows)); s.order.push(s.order.length); }
   let slot = 1; lanes.forEach((l, c) => {
     for (let a = 0; a < count; a += MAXBARS) {
@@ -65,31 +66,31 @@ export function buildCopy(title, lanes, bpm, t0, beats) {
 }
 // Erottelussa hukkunut osuus omaksi raidakseen, jolloin summa on täsmälleen alkuperäinen
 export function withRest(mix, stems) {
-  if (!stems.length) return [{ name: 'koko biisi', ...mix }]; const rest = A => { const M = mix[A] || mix.L, o = M.slice(); for (const s of stems) { const X = s[A] || s.L; for (let i = 0; i < o.length; i++) o[i] -= X[i] || 0; } return o; };
-  return [...stems, { name: 'jäännös', L: rest('L'), R: rest('R') }].map(l => ({ ...l, R: monoIfSame(l.L, l.R) }));
+  if (!stems.length) return [{ name: fi('koko biisi'), ...mix }]; const rest = A => { const M = mix[A] || mix.L, o = M.slice(); for (const s of stems) { const X = s[A] || s.L; for (let i = 0; i < o.length; i++) o[i] -= X[i] || 0; } return o; };
+  return [...stems, { name: fi('jäännös'), L: rest('L'), R: rest('R') }].map(l => ({ ...l, R: monoIfSame(l.L, l.R) }));
 }
 
 // ---------- ikkuna ----------
 export function openCopy(title, mix, stems, part) { // mix ja stems: { name, L, R } valitulta alueelta
-  let node = null, g = { bpm: 120, t0: 0 }, beats = 4; const hush = () => { if (node) { node.onended = null; node.stop(); node = null; } pb.textContent = '▶ Kuuntele klikin kanssa'; };
-  const d = dialog(`<div>Tracker-kopio: ${part ? 'valittu alue, ' : ''}${(mix.L.length / SR).toFixed(1)} s</div><div class="well aiLog" style="white-space:pre-wrap"></div><div class="copyCtl"></div><div class="end"></div>`), log = d.querySelector('.aiLog'), ctl = d.querySelector('.copyCtl'), end = d.querySelector('.end');
-  const pb = btn('▶ Kuuntele klikin kanssa', () => {
+  let node = null, g = { bpm: 120, t0: 0 }, beats = 4; const hush = () => { if (node) { node.onended = null; node.stop(); node = null; } pb.textContent = fi('▶ Kuuntele klikin kanssa'); };
+  const d = dialog(fi`<div>Tracker-kopio: ${part ? fi('valittu alue, ') : ''}${(mix.L.length / SR).toFixed(1)} s</div><div class="well aiLog" style="white-space:pre-wrap"></div><div class="copyCtl"></div><div class="end"></div>`), log = d.querySelector('.aiLog'), ctl = d.querySelector('.copyCtl'), end = d.querySelector('.end');
+  const pb = btn(fi('▶ Kuuntele klikin kanssa'), () => {
     if (node) return hush(); ctx.resume(); const at = Math.floor(Math.max(0, Math.min(mix.L.length / SR - 20, mix.L.length / SR * 0.3)) * SR), n = Math.min(mix.L.length - at, SR * 20), b = ctx.createBuffer(2, n, SR), T = 60 / g.bpm, C = [mix.L, mix.R || mix.L].map(A => A.slice(at, at + n).map(x => x * 0.6));
     for (let k = Math.ceil((at / SR - g.t0) / T); ; k++) { const i = Math.round((g.t0 + k * T) * SR) - at; if (i >= n) break; const one = ((k % 4) + 4) % 4 === 0; for (let j = 0; j < 1400 && i + j < n; j++) if (i + j >= 0) { const v = Math.sin(j * (one ? 0.28 : 0.17)) * Math.exp(-j / 260) * (one ? 0.6 : 0.35); C[0][i + j] += v; C[1][i + j] += v; } }
-    C.forEach((x, c) => b.copyToChannel(x, c)); node = ctx.createBufferSource(); node.buffer = b; node.connect(ctx.destination); node.onended = () => { node = null; hush(); }; node.start(); pb.textContent = '■ Seis';
-  }, 'Korkea piippaus on tahdin ensimmäinen isku');
+    C.forEach((x, c) => b.copyToChannel(x, c)); node = ctx.createBufferSource(); node.buffer = b; node.connect(ctx.destination); node.onended = () => { node = null; hush(); }; node.start(); pb.textContent = fi('■ Seis');
+  }, fi('Korkea piippaus on tahdin ensimmäinen isku'));
   d.addEventListener('close', hush, { once: true });
   const change = f => { f(); hush(); ctl.querySelectorAll('.spin').forEach(x => x.refresh()); };
-  const sb = spin('Tempo, BPM', { get: () => g.bpm, set: v => change(() => { g.bpm = v; }), min: 40, max: 240, step: 0.01, fmt: v => v.toFixed(2), parse: v => parseFloat(v.replace(',', '.')) });
+  const sb = spin(fi('Tempo, BPM'), { get: () => g.bpm, set: v => change(() => { g.bpm = v; }), min: 40, max: 240, step: 0.01, fmt: v => v.toFixed(2), parse: v => parseFloat(v.replace(',', '.')) });
   const row = (...x) => { const r = document.createElement('div'); r.className = 'row'; r.append(...x); return r; };
-  const size = [['Tahti', 4], ['Puolikas', 2], ['Isku', 1]].map(([t, v]) => btn(t, () => { beats = v; size.forEach((b, i) => b.classList.toggle('on', [4, 2, 1][i] === v)); }, 'Lyhyempi pätkä antaa enemmän vapautta remixaamiseen', v === 4 ? 'on' : ''));
+  const size = [[fi('Tahti'), 4], [fi('Puolikas'), 2], [fi('Isku'), 1]].map(([t, v]) => btn(t, () => { beats = v; size.forEach((b, i) => b.classList.toggle('on', [4, 2, 1][i] === v)); }, fi('Lyhyempi pätkä antaa enemmän vapautta remixaamiseen'), v === 4 ? 'on' : ''));
   const label = t => Object.assign(document.createElement('span'), { textContent: t, className: 'grow' });
-  log.textContent = 'Etsitään tempoa ja tahtien alkua…'; end.append(btn('Peru', () => d.close()));
+  log.textContent = fi('Etsitään tempoa ja tahtien alkua…'); end.append(btn(fi('Peru'), () => d.close()));
   setTimeout(() => {
     const drums = stems.find(s => s.key === 'drums'), e = A => { let s = 0; for (let i = 0; i < A.length; i += 16) s += A[i] * A[i]; return s; }, src = drums && e(drums.L) > 0.04 * e(mix.L) ? drums : mix; g = findBeat(src.L, src.R);
-    log.textContent = `${stems.length ? `${stems.length} raitaa ja erottelun jäännös leikataan pätkiksi. Soitettuna ne ovat yhdessä sama kuin alkuperäinen.` : 'Raitoja ei ole eroteltu, joten kopioon tulee vain yksi raita. Remixiä varten erottele raidat ensin.'}\n\nTarkista, että klikki osuu iskuihin ja korkea piippaus tahdin ykköseen. Se ei vaikuta ääneen, mutta tekee remixaamisesta helppoa.`;
-    sb.refresh(); ctl.append(sb, row(btn('Tempo ½', () => change(() => { g.bpm /= 2; })), btn('Tempo ×2', () => change(() => { g.bpm *= 2; })), btn('← Ykkönen', () => change(() => { g.t0 -= 60 / g.bpm; }), 'Siirrä tahdin alkua yhden iskun aikaisemmaksi'), btn('Ykkönen →', () => change(() => { g.t0 += 60 / g.bpm; }), 'Siirrä tahdin alkua yhden iskun myöhemmäksi')),
-      row(btn('← 10 ms', () => change(() => { g.t0 -= 0.01; })), btn('10 ms →', () => change(() => { g.t0 += 0.01; })), pb), row(label('Pätkän pituus'), ...size));
-    end.append(btn('Tee kopio', () => { hush(); log.textContent = 'Leikataan…'; setTimeout(() => { try { const { song, count } = buildCopy(title, withRest(mix, stems), g.bpm, g.t0, beats); if (localStorage.unsaved && !confirm('Auki oleva biisi korvataan kopiolla. Tallenna se ensin, jos haluat säilyttää sen. Jatketaanko?')) { log.textContent = 'Kopiota ei avattu.'; return; } d.close(); loadSong(song); localStorage.unsaved = 1; emit('goto', 'pattern'); emit('copied'); toast(`Kopio valmis: ${count} pätkää, ${song.patterns.length} patternia. Enter soittaa.`); } catch (e) { log.textContent = e.message; } }, 30); }, '', 'go'));
+    log.textContent = fi`${stems.length ? fi`${stems.length} raitaa ja erottelun jäännös leikataan pätkiksi. Soitettuna ne ovat yhdessä sama kuin alkuperäinen.` : fi('Raitoja ei ole eroteltu, joten kopioon tulee vain yksi raita. Remixiä varten erottele raidat ensin.')}\n\nTarkista, että klikki osuu iskuihin ja korkea piippaus tahdin ykköseen. Se ei vaikuta ääneen, mutta tekee remixaamisesta helppoa.`;
+    sb.refresh(); ctl.append(sb, row(btn('Tempo ½', () => change(() => { g.bpm /= 2; })), btn('Tempo ×2', () => change(() => { g.bpm *= 2; })), btn(fi('← Ykkönen'), () => change(() => { g.t0 -= 60 / g.bpm; }), fi('Siirrä tahdin alkua yhden iskun aikaisemmaksi')), btn(fi('Ykkönen →'), () => change(() => { g.t0 += 60 / g.bpm; }), fi('Siirrä tahdin alkua yhden iskun myöhemmäksi'))),
+      row(btn('← 10 ms', () => change(() => { g.t0 -= 0.01; })), btn('10 ms →', () => change(() => { g.t0 += 0.01; })), pb), row(label(fi('Pätkän pituus')), ...size));
+    end.append(btn(fi('Tee kopio'), () => { hush(); log.textContent = fi('Leikataan…'); setTimeout(() => { try { const { song, count } = buildCopy(title, withRest(mix, stems), g.bpm, g.t0, beats); if (localStorage.unsaved && !confirm(fi('Auki oleva biisi korvataan kopiolla. Tallenna se ensin, jos haluat säilyttää sen. Jatketaanko?'))) { log.textContent = fi('Kopiota ei avattu.'); return; } d.close(); loadSong(song); localStorage.unsaved = 1; emit('goto', 'pattern'); emit('copied'); toast(fi`Kopio valmis: ${count} pätkää, ${song.patterns.length} patternia. Enter soittaa.`); } catch (e) { log.textContent = e.message; } }, 30); }, '', 'go'));
   }, 30);
 }

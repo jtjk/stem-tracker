@@ -1,5 +1,6 @@
 // Biisin mittaus: soitetaan jokainen raita erikseen taustalla ja lasketaan tasot, taajuudet ja päällekkäisyydet
 import { Engine, STRIDE, F } from './engine.js';
+import { fi } from './i18n.js';
 
 const SR = 44100, N = 2048, HOP = 4096;
 export const BANDS = [['alabasso', 20, 60], ['basso', 60, 150], ['alakeski', 150, 500], ['keski', 500, 2000], ['ylakeski', 2000, 6000], ['diskantti', 6000, 18000]];
@@ -29,13 +30,13 @@ function render(song, only) {
 
 export async function measureSong(song, amp, say, alive) {
   const used = []; for (let c = 0; c < song.channels; c++) if (song.order.some(p => { const q = song.patterns[p]; for (let r = 0; r < q.rows; r++) if (q.data[(r * STRIDE + c) * F]) return true; return false; })) used.push(c);
-  if (!used.length) throw Error('Biisissä ei ole vielä nuotteja arvioitavaksi.');
-  const wait = () => new Promise(r => setTimeout(r)); say('Soitetaan biisi läpi…'); await wait();
+  if (!used.length) throw Error(fi('Biisissä ei ole vielä nuotteja arvioitavaksi.'));
+  const wait = () => new Promise(r => setTimeout(r)); say(fi('Soitetaan biisi läpi…')); await wait();
   const mix = render(song, null), frames = Math.floor((mix.n - N) / HOP), B = {}, secs = mix.marks.map((m, i) => [m.t, mix.marks[i + 1]?.t ?? mix.n]);
   const rms = (x, a, b) => { let s = 0; for (let i = a; i < b; i++) s += x[i] * x[i]; return s / Math.max(1, b - a); };
   const M = Array.from({ length: frames }, (_, k) => bands(mix.x, k * HOP)), chans = [];
   for (const [k, c] of used.entries()) {
-    if (!alive()) return null; say(`Mitataan raitaa ${c + 1} (${k + 1}/${used.length})…`); await wait();
+    if (!alive()) return null; say(fi`Mitataan raitaa ${c + 1} (${k + 1}/${used.length})…`); await wait();
     const r = render(song, c), fr = Array.from({ length: frames }, (_, q) => bands(r.x, q * HOP)), tot = BANDS.map((_, b) => fr.reduce((s, f) => s + f[b], 0)), sum = tot.reduce((a, b) => a + b, 0) + 1e-15, on = fr.filter(f => f.reduce((a, b) => a + b) > 1e-7);
     B[c] = fr; chans.push({ ch: c, active_share: +(on.length / frames).toFixed(2), level_db_when_active: db(on.reduce((s, f) => s + f.reduce((a, b) => a + b), 0) / Math.max(1, on.length) * 2), band_share_pct: tot.map(t => Math.round(100 * t / sum)), level_db_by_order_position: secs.map(([a, b]) => db(rms(r.x, a, b))) });
   }

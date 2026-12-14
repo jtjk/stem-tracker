@@ -4,6 +4,7 @@ import { applyTo } from './fx.js';
 import { measureSong } from './measure.js';
 import { ask, parse, toText, describe, buffer } from './assist.js';
 import { S, ctx, hex, clamp, btn, dialog, toast, replaceSong, emit } from './core.js';
+import { fi } from './i18n.js';
 
 let last = null; // viimeisin arvio säilyy, vaikka ikkunan sulkee
 
@@ -46,12 +47,12 @@ export function render(song, pos, rows, seconds = 14) {
 
 export function openReview() {
   let shut = false, node = null, busy = false; const hush = () => { if (node) { node.onended = null; node.stop(); node.b.textContent = node.b.dataset.t; node = null; } };
-  const d = dialog('<div>AI-arvio koko biisistä</div><textarea class="well" rows="2" maxlength="600" placeholder="Vapaaehtoinen: mihin haluat arvion keskittyvän? Esim. basso, rytmi, tunnelma"></textarea><div class="well aiLog" hidden></div><div class="sugs"></div><div class="end"></div>'), q = s => d.querySelector(s), log = q('.aiLog'), box = q('.sugs'), end = q('.end'), inp = q('textarea');
+  const d = dialog(fi('<div>AI-arvio koko biisistä</div><textarea class="well" rows="2" maxlength="600" placeholder="Vapaaehtoinen: mihin haluat arvion keskittyvän? Esim. basso, rytmi, tunnelma"></textarea><div class="well aiLog" hidden></div><div class="sugs"></div><div class="end"></div>')), q = s => d.querySelector(s), log = q('.aiLog'), box = q('.sugs'), end = q('.end'), inp = q('textarea');
   d.addEventListener('close', () => { shut = true; hush(); }, { once: true }); inp.onkeydown = e => { e.stopPropagation(); if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); go(); } };
   const say = t => { log.hidden = false; log.textContent = t; };
-  const buttons = () => end.replaceChildren(btn('Sulje', () => d.close()), btn(last ? 'Arvioi uudelleen' : 'Arvioi biisi', go, 'Mittaa biisin nykyisen version', last ? '' : 'go'));
+  const buttons = () => end.replaceChildren(btn(fi('Sulje'), () => d.close()), btn(last ? fi('Arvioi uudelleen') : fi('Arvioi biisi'), go, fi('Mittaa biisin nykyisen version'), last ? '' : 'go'));
   async function go() {
-    if (busy) return; busy = true; hush(); box.replaceChildren(); end.replaceChildren(btn('Peru', () => d.close()));
+    if (busy) return; busy = true; hush(); box.replaceChildren(); end.replaceChildren(btn(fi('Peru'), () => d.close()));
     try {
       const alive = () => !shut, song = S.song, m = await measureSong(song, +(localStorage.amp ?? 0.5), say, alive); if (!m) return;
       const r = await ask('review', inp.value.trim(), data(song, inp.value.trim(), m), alive, say); if (!r) return;
@@ -59,14 +60,14 @@ export function openReview() {
     } catch (e) { if (!shut) say(e.message); } finally { busy = false; if (!shut) buttons(); }
   }
   function show() {
-    const { r, used } = last; say(`${r.summary}\n\nHyvää: ${r.strengths}`); const at = i => last.map[i];
+    const { r, used } = last; say(fi`${r.summary}\n\nHyvää: ${r.strengths}`); const at = i => last.map[i];
     box.replaceChildren(...r.suggestions.slice(0, 6).map((s, i) => {
       const c = document.createElement('div'); c.className = 'panel sug'; const h = document.createElement('div'), p = document.createElement('p'), row = document.createElement('div'); h.textContent = `${i + 1}. ${s.title}`; h.className = 'sugT'; p.textContent = s.why; row.className = 'row'; c.append(h, p, row);
-      if (used.has(i)) { row.textContent = 'Otettu käyttöön'; c.classList.add('done'); return c; }
-      const listen = (t, f) => { const b = btn(t, async () => { const was = node?.b === b; hush(); if (was) return; ctx.resume(); b.textContent = 'Lasketaan…'; await new Promise(z => setTimeout(z, 20)); try { const k = at(s.listen_position) ?? 0, song = f(); node = ctx.createBufferSource(); node.b = b; node.buffer = render(song, k, Math.max(0, s.listen_row || 0)); node.connect(ctx.destination); node.onended = () => { node = null; b.textContent = t; }; node.start(); b.textContent = '■ Seis'; } catch (e) { b.textContent = t; toast(e.message, true); } }); b.dataset.t = t; return b; };
-      const test = build(S.song, s, at); if (!test.n) { row.textContent = 'Tämä on vinkki, jonka toteutat itse.'; return c; }
-      row.append(listen('▶ Ennen', () => S.song), listen('▶ Jälkeen', () => build(S.song, s, at).song), btn('Käytä tätä', () => {
-        hush(); const x = build(S.song, s, at); replaceSong(x.song); used.add(i); last.map = last.map.map(k => k + x.inserts.filter(z => z < k).length); last.song = S.song; toast(`Otettu käyttöön: ${s.title}. Cmd+Z peruu.`); show();
+      if (used.has(i)) { row.textContent = fi('Otettu käyttöön'); c.classList.add('done'); return c; }
+      const listen = (t, f) => { const b = btn(t, async () => { const was = node?.b === b; hush(); if (was) return; ctx.resume(); b.textContent = fi('Lasketaan…'); await new Promise(z => setTimeout(z, 20)); try { const k = at(s.listen_position) ?? 0, song = f(); node = ctx.createBufferSource(); node.b = b; node.buffer = render(song, k, Math.max(0, s.listen_row || 0)); node.connect(ctx.destination); node.onended = () => { node = null; b.textContent = t; }; node.start(); b.textContent = fi('■ Seis'); } catch (e) { b.textContent = t; toast(e.message, true); } }); b.dataset.t = t; return b; };
+      const test = build(S.song, s, at); if (!test.n) { row.textContent = fi('Tämä on vinkki, jonka toteutat itse.'); return c; }
+      row.append(listen(fi('▶ Ennen'), () => S.song), listen(fi('▶ Jälkeen'), () => build(S.song, s, at).song), btn(fi('Käytä tätä'), () => {
+        hush(); const x = build(S.song, s, at); replaceSong(x.song); used.add(i); last.map = last.map.map(k => k + x.inserts.filter(z => z < k).length); last.song = S.song; toast(fi`Otettu käyttöön: ${s.title}. Cmd+Z peruu.`); show();
       }, '', 'go')); return c;
     }));
   }

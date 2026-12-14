@@ -8,8 +8,9 @@ import { data, build, render } from './review.js';
 import { demoSong } from './demo.js';
 import { listLibrary, fetchInst } from './library.js';
 import { S, ctx, hex, clamp, btn, dialog, toast, replaceSong, setMutes, emit } from './core.js';
+import { fi } from './i18n.js';
 
-const STYLES = ['Kuin 90-luvun demoscene', 'Synthwave, yöajo', 'Rauhallinen ja unenomainen', 'Energinen tekno', 'Drum and bass', 'Pelimusiikki, seikkailu'];
+const STYLES = [fi('Kuin 90-luvun demoscene'), fi('Synthwave, yöajo'), fi('Rauhallinen ja unenomainen'), fi('Energinen tekno'), 'Drum and bass', fi('Pelimusiikki, seikkailu')];
 const NAMES = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'];
 
 // Minkä sävelen sample soittaa nuotilla C-4? Ilman tätä eri sampleista ei voi tehdä yhteensopivia sointuja.
@@ -56,7 +57,7 @@ function assemble(r, song, pal) {
     }
     out.patterns.push(q);
   }
-  out.order = r.order.filter(o => out.patterns[o]).slice(0, 120); if (!out.order.length || notes < 20) throw Error('Claude ei saanut aikaan kokonaista biisiä. Kokeile uudelleen.');
+  out.order = r.order.filter(o => out.patterns[o]).slice(0, 120); if (!out.order.length || notes < 20) throw Error(fi('Claude ei saanut aikaan kokonaista biisiä. Kokeile uudelleen.'));
   out.notes = notes; return out;
 }
 async function tame(song, m, amp) { // varmistaa, ettei tulos säry: hiljennetään kaikkea samassa suhteessa
@@ -68,22 +69,22 @@ async function tame(song, m, amp) { // varmistaa, ettei tulos säry: hiljennetä
 let last = null;
 export function openRemake() {
   let shut = false, node = null, busy = false; const hush = () => { if (node) { node.onended = null; node.stop(); node.b.textContent = node.b.dataset.t; node = null; } };
-  const d = dialog('<div>AI-versio: koko biisi uusiksi</div><textarea class="well" rows="3" maxlength="900" placeholder="Millaisen version haluat? Tyyli, tunnelma, mikä pitää säilyttää. Esim. synthwave, hidas alku, pidä melodia"></textarea><div class="exs"></div><div class="well aiLog" hidden></div><div class="aiKeys"></div><div class="end"></div>'), q = s => d.querySelector(s), log = q('.aiLog'), keys = q('.aiKeys'), end = q('.end'), inp = q('textarea');
+  const d = dialog(fi('<div>AI-versio: koko biisi uusiksi</div><textarea class="well" rows="3" maxlength="900" placeholder="Millaisen version haluat? Tyyli, tunnelma, mikä pitää säilyttää. Esim. synthwave, hidas alku, pidä melodia"></textarea><div class="exs"></div><div class="well aiLog" hidden></div><div class="aiKeys"></div><div class="end"></div>')), q = s => d.querySelector(s), log = q('.aiLog'), keys = q('.aiKeys'), end = q('.end'), inp = q('textarea');
   d.addEventListener('close', () => { shut = true; hush(); }, { once: true }); inp.onkeydown = e => { e.stopPropagation(); if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); go(); } };
   q('.exs').append(...STYLES.map(t => btn(t, () => { inp.value = t; inp.focus(); }))); const say = t => { log.hidden = false; log.textContent = t; };
-  const buttons = () => end.replaceChildren(btn('Sulje', () => d.close()), btn(last ? 'Tee uudelleen' : 'Sävellä', go, 'Kestää muutaman minuutin', last ? '' : 'go'), ...(last ? [btn('Ota uusi versio käyttöön', use, '', 'go')] : []));
+  const buttons = () => end.replaceChildren(btn(fi('Sulje'), () => d.close()), btn(last ? fi('Tee uudelleen') : fi('Sävellä'), go, fi('Kestää muutaman minuutin'), last ? '' : 'go'), ...(last ? [btn(fi('Ota uusi versio käyttöön'), use, '', 'go')] : []));
   const amp = +(localStorage.amp ?? 0.5);
   async function go() {
-    if (busy) return; busy = true; hush(); keys.replaceChildren(); end.replaceChildren(btn('Peru', () => d.close())); const alive = () => !shut, song = S.song, wish = inp.value.trim(); sessionStorage['ai-remake'] = wish;
+    if (busy) return; busy = true; hush(); keys.replaceChildren(); end.replaceChildren(btn(fi('Peru'), () => d.close())); const alive = () => !shut, song = S.song, wish = inp.value.trim(); sessionStorage['ai-remake'] = wish;
     try {
-      const m = await measureSong(song, amp, t => say(`1/4 Tutkitaan alkuperäistä: ${t}`), alive); if (!m) return; const pal = await palette();
+      const m = await measureSong(song, amp, t => say(fi`1/4 Tutkitaan alkuperäistä: ${t}`), alive); if (!m) return; const pal = await palette();
       const info = data(song, wish, m); for (const x of info.instruments) { const i = song.insts[x.inst]; x.pitch_at_C4 = pitchAtC4(i) || 'unclear'; if (i.slices) x.phrase_seconds = i.slices.map(s => +((s.le - s.ls) / i.rate).toFixed(3)); }
       info.palette = [...pal].map(([k, i]) => ({ source: k, name: i.name, seconds: +(i.L.length / i.rate).toFixed(2), looping: !!i.loop, pitch_at_C4: pitchAtC4(i) || 'unclear', ...(i.slices ? { kuviot: i.slices.map(s => s.label || ''), phrase_seconds: i.slices.map(s => +((s.le - s.ls) / i.rate).toFixed(3)) } : {}) }));
-      const r = await ask('remake', wish, info, alive, t => say(`2/4 Sävelletään uutta versiota, tämä vie muutaman minuutin… ${t.match(/\d+ s$/)?.[0] || ''}`)); if (!r) return;
-      say('3/4 Kootaan ja mitataan tulos…'); await new Promise(z => setTimeout(z, 20)); let made = assemble(r, song, pal), m2 = await measureSong(made, amp, t => say(`3/4 ${t}`), alive); if (!m2) return;
+      const r = await ask('remake', wish, info, alive, t => say(fi`2/4 Sävelletään uutta versiota, tämä vie muutaman minuutin… ${t.match(/\d+ s$/)?.[0] || ''}`)); if (!r) return;
+      say(fi('3/4 Kootaan ja mitataan tulos…')); await new Promise(z => setTimeout(z, 20)); let made = assemble(r, song, pal), m2 = await measureSong(made, amp, t => say(`3/4 ${t}`), alive); if (!m2) return;
       let fixes = [];
       try { // toinen kierros: Claude näkee oman tuloksensa mittaukset ja korjaa sen
-        const v = await ask('polish', wish, data(made, wish, m2), alive, t => say(`4/4 Viimeistellään: korjataan tasot ja virheet… ${t.match(/\d+ s$/)?.[0] || ''}`)); if (!v) return;
+        const v = await ask('polish', wish, data(made, wish, m2), alive, t => say(fi`4/4 Viimeistellään: korjataan tasot ja virheet… ${t.match(/\d+ s$/)?.[0] || ''}`)); if (!v) return;
         for (const s of v.suggestions) { const b = build(made, { ...s, order_changes: [], new_patterns: [], new_samples: [] }, i => i); if (b.n) { made = { ...made, ...b.song, notes: made.notes }; fixes.push(s.title); } }
         m2 = await measureSong(made, amp, () => {}, alive); if (!m2) return;
       } catch (e) { console.warn('viimeistely', e); }
@@ -91,13 +92,13 @@ export function openRemake() {
     } catch (e) { if (!shut) say(e.message); } finally { busy = false; if (!shut) buttons(); }
   }
   function show() {
-    const { made, text, fixes, secs, song } = last; say(`${text}\n\n${Math.floor(secs / 60)}:${String(Math.round(secs % 60)).padStart(2, '0')}, ${made.order.length} osaa, ${made.patterns.length} patternia, ${made.channels} raitaa, ${Math.round(made.bpm)} BPM, ${made.insts.filter(Boolean).length} samplea.${fixes.length ? `\nViimeistely: ${fixes.join('; ')}.` : ''}`);
-    keys.replaceChildren(...[['▶ Alkuperäinen', song], ['▶ Uusi versio', made]].map(([t, x]) => { const b = btn(t, async () => { const was = node?.b === b; hush(); if (was) return; ctx.resume(); b.textContent = 'Lasketaan…'; await new Promise(z => setTimeout(z, 20)); node = ctx.createBufferSource(); node.b = b; node.buffer = render(x, 0, 0, 300); node.connect(ctx.destination); node.onended = () => { node = null; b.textContent = t; }; node.start(); b.textContent = '■ Seis'; }); b.dataset.t = t; return b; }));
+    const { made, text, fixes, secs, song } = last; say(fi`${text}\n\n${Math.floor(secs / 60)}:${String(Math.round(secs % 60)).padStart(2, '0')}, ${made.order.length} osaa, ${made.patterns.length} patternia, ${made.channels} raitaa, ${Math.round(made.bpm)} BPM, ${made.insts.filter(Boolean).length} samplea.${fixes.length ? fi`\nViimeistely: ${fixes.join('; ')}.` : ''}`);
+    keys.replaceChildren(...[[fi('▶ Alkuperäinen'), song], [fi('▶ Uusi versio'), made]].map(([t, x]) => { const b = btn(t, async () => { const was = node?.b === b; hush(); if (was) return; ctx.resume(); b.textContent = fi('Lasketaan…'); await new Promise(z => setTimeout(z, 20)); node = ctx.createBufferSource(); node.b = b; node.buffer = render(x, 0, 0, 300); node.connect(ctx.destination); node.onended = () => { node = null; b.textContent = t; }; node.start(); b.textContent = fi('■ Seis'); }); b.dataset.t = t; return b; }));
   }
   async function use() {
-    hush(); const { made, song } = last, name = `${song.title.slice(0, 34)} ennen AI-versiota`;
-    try { const r = await fetch('/api/songs/' + encodeURIComponent(name), { method: 'PUT', body: stkEncode(song) }); if (!r.ok) throw 0; } catch { return toast('Varmuuskopio alkuperäisestä ei onnistunut, joten en vaihtanut biisiä.', true); }
-    S.mute.fill(false); setMutes(); S.ord = 0; S.row = 0; S.ch = 0; S.col = 0; replaceSong(made); S.inst = 1; emit('insts'); emit('inst'); last = null; d.close(); emit('goto', 'pattern'); toast(`Uusi versio on auki. Cmd+Z palauttaa vanhan, ja kopio siitä on tallessa nimellä "${name}".`);
+    hush(); const { made, song } = last, name = fi`${song.title.slice(0, 34)} ennen AI-versiota`;
+    try { const r = await fetch('/api/songs/' + encodeURIComponent(name), { method: 'PUT', body: stkEncode(song) }); if (!r.ok) throw 0; } catch { return toast(fi('Varmuuskopio alkuperäisestä ei onnistunut, joten en vaihtanut biisiä.'), true); }
+    S.mute.fill(false); setMutes(); S.ord = 0; S.row = 0; S.ch = 0; S.col = 0; replaceSong(made); S.inst = 1; emit('insts'); emit('inst'); last = null; d.close(); emit('goto', 'pattern'); toast(fi`Uusi versio on auki. Cmd+Z palauttaa vanhan, ja kopio siitä on tallessa nimellä "${name}".`);
   }
   inp.value = sessionStorage['ai-remake'] || ''; if (last && last.song === S.song) show(); else last = null; buttons(); inp.focus();
 }

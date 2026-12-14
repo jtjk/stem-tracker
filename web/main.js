@@ -11,6 +11,8 @@ import { openReview } from './review.js';
 import { openRemake } from './remake.js';
 import { openCompact, isCopy } from './compact.js';
 import { openChop } from './chop.js';
+import { fi, LANG, setLang, translatePage } from './i18n.js';
+translatePage();
 
 // ---------- näkymät ----------
 function view(v) {
@@ -20,16 +22,16 @@ function view(v) {
   S.dirty = true; emit('view'); emit('cursor'); if (v === 'sample') emit('inst');
 }
 document.querySelectorAll('nav [data-view]').forEach(b => b.onclick = () => view(b.dataset.view));
-const followB = btn('Seuraa', () => { S.follow = !S.follow; followB.classList.toggle('on', S.follow); if (S.playing && !S.follow) S.row = S.play.row; S.dirty = true; }, 'Pattern-näkymä seuraa soittoa. Pois päältä voit editoida muualla soiton aikana.');
+const followB = btn(fi('Seuraa'), () => { S.follow = !S.follow; followB.classList.toggle('on', S.follow); if (S.playing && !S.follow) S.row = S.play.row; S.dirty = true; }, fi('Pattern-näkymä seuraa soittoa. Pois päältä voit editoida muualla soiton aikana.'));
 followB.id = 'follow'; followB.className = 'on'; $('#hint').before(followB);
-const revB = btn('AI-arvio', () => { stop(); stopPlay(); openReview(); }, 'Claude arvioi koko biisin ja ehdottaa parannuksia, jotka voit kuunnella'); revB.id = 'review'; $('#hint').before(revB);
-const remB = btn('AI-versio', () => { stop(); stopPlay(); openRemake(); }, 'Claude säveltää koko biisin uusiksi toivomassasi tyylissä, oma biisisi johtolankana'); remB.id = 'remake'; $('#hint').before(remB);
-const comB = btn('Tiivistä…', () => { stop(); stopPlay(); openCompact(); }, 'Yhdistää tracker-kopion samanlaiset tahdit uudelleenkäytettäviksi pätkiksi'); comB.id = 'compact'; comB.hidden = true; $('#hint').before(comB);
-const chopB = btn('Pilko…', () => { stop(); stopPlay(); openChop(); }, 'Jakaa tahdit rivin tai iskun mittaisiksi pätkiksi, joita voi siirrellä vapaasti'); chopB.id = 'chop'; chopB.hidden = true; $('#hint').before(chopB);
+const revB = btn(fi('AI-arvio'), () => { stop(); stopPlay(); openReview(); }, fi('Claude arvioi koko biisin ja ehdottaa parannuksia, jotka voit kuunnella')); revB.id = 'review'; $('#hint').before(revB);
+const remB = btn(fi('AI-versio'), () => { stop(); stopPlay(); openRemake(); }, fi('Claude säveltää koko biisin uusiksi toivomassasi tyylissä, oma biisisi johtolankana')); remB.id = 'remake'; $('#hint').before(remB);
+const comB = btn(fi('Tiivistä…'), () => { stop(); stopPlay(); openCompact(); }, fi('Yhdistää tracker-kopion samanlaiset tahdit uudelleenkäytettäviksi pätkiksi')); comB.id = 'compact'; comB.hidden = true; $('#hint').before(comB);
+const chopB = btn(fi('Pilko…'), () => { stop(); stopPlay(); openChop(); }, fi('Jakaa tahdit rivin tai iskun mittaisiksi pätkiksi, joita voi siirrellä vapaasti')); chopB.id = 'chop'; chopB.hidden = true; $('#hint').before(chopB);
 on('insts', () => { comB.hidden = chopB.hidden = !isCopy(S.song); });
 on('goto', view);
-$('#selBar').append(btn('Volume alas', () => volumeSlide(selArea(), false), 'Volume laskee tasaisesti nollaan valinnan matkalla'), btn('Volume ylös', () => volumeSlide(selArea(), true), 'Volume nousee nollasta valinnan matkalla'),
-  btn('AI-muokkaa…', () => assistPattern(selArea()), 'Kerro omin sanoin, mitä valitulle alueelle tehdään', 'go'));
+$('#selBar').append(btn(fi('Volume alas'), () => volumeSlide(selArea(), false), fi('Volume laskee tasaisesti nollaan valinnan matkalla')), btn(fi('Volume ylös'), () => volumeSlide(selArea(), true), fi('Volume nousee nollasta valinnan matkalla')),
+  btn(fi('AI-muokkaa…'), () => assistPattern(selArea()), fi('Kerro omin sanoin, mitä valitulle alueelle tehdään'), 'go'));
 on('select', i => { selInst(i); }); on('aiedit', () => { view('sample'); aiEdit(); });
 on('status', t => { $('#status').textContent = t; });
 on('cursor', () => { if (S.view === 'pattern') $('#status').textContent = hint(); });
@@ -39,12 +41,12 @@ const song = (k, label, o) => spin(label, { get: () => S.song?.[k], set: v => se
 const dec = v => String(Math.round(v * 100) / 100);
 const params = [
   song('bpm', 'BPM', { min: 32, max: 300, fmt: dec, parse: v => parseFloat(v.replace(',', '.')) }),
-  song('speed', 'Nopeus', { min: 1, max: 31, title: 'Tickiä per rivi. 6 = neljä riviä iskussa.' }),
-  song('channels', 'Raitoja', { min: 1, max: 32 }),
-  spin('Pattern', { get: () => S.song && S.pat, set: v => goPat(v), min: 0, max: () => S.song.patterns.length - 1, fmt: hex, parse: v => parseInt(v, 16), title: 'Vaihtaa soittolistan nykyisen rivin patternin' }),
-  spin('Rivejä', { get: () => S.song && curPat().rows, set: v => resizePat(Math.round(v)), min: 1, max: 256, step: 16 }),
-  spin('Oktaavi', { get: () => S.oct, set: v => { S.oct = v; }, min: 0, max: 7, title: '+ ja –' }),
-  spin('Askel', { get: () => S.step, set: v => { S.step = v; }, min: 0, max: 16, title: 'Montako riviä kursori siirtyy nuotin jälkeen' }),
+  song('speed', fi('Nopeus'), { min: 1, max: 31, title: fi('Tickiä per rivi. 6 = neljä riviä iskussa.') }),
+  song('channels', fi('Raitoja'), { min: 1, max: 32 }),
+  spin('Pattern', { get: () => S.song && S.pat, set: v => goPat(v), min: 0, max: () => S.song.patterns.length - 1, fmt: hex, parse: v => parseInt(v, 16), title: fi('Vaihtaa soittolistan nykyisen rivin patternin') }),
+  spin(fi('Rivejä'), { get: () => S.song && curPat().rows, set: v => resizePat(Math.round(v)), min: 1, max: 256, step: 16 }),
+  spin(fi('Oktaavi'), { get: () => S.oct, set: v => { S.oct = v; }, min: 0, max: 7, title: fi('+ ja –') }),
+  spin(fi('Askel'), { get: () => S.step, set: v => { S.step = v; }, min: 0, max: 16, title: fi('Montako riviä kursori siirtyy nuotin jälkeen') }),
 ];
 $('#params').append(...params);
 const refresh = () => params.forEach(p => p.refresh());
@@ -52,7 +54,7 @@ function goPat(i) { i = clamp(i, 0, S.song.patterns.length - 1); S.pat = i; S.so
 function goOrd(i) { S.ord = clamp(i, 0, S.song.order.length - 1); S.pat = S.song.order[S.ord]; S.row = Math.min(S.row, curPat().rows - 1); S.sel = null; S.dirty = true; if (S.playing) play(S.playing); order(); refresh(); }
 const orders = o => { setSong({ order: o }); order(); refresh(); };
 $('#oIns').onclick = () => { const o = [...S.song.order]; if (o.length > 254) return; o.splice(S.ord + 1, 0, S.pat); S.ord++; orders(o); };
-$('#oDel').onclick = () => { if (S.song.order.length < 2) return toast('Soittolistassa pitää olla yksi rivi'); const o = [...S.song.order]; o.splice(S.ord, 1); S.ord = Math.min(S.ord, o.length - 1); S.pat = o[S.ord]; orders(o); };
+$('#oDel').onclick = () => { if (S.song.order.length < 2) return toast(fi('Soittolistassa pitää olla yksi rivi')); const o = [...S.song.order]; o.splice(S.ord, 1); S.ord = Math.min(S.ord, o.length - 1); S.pat = o[S.ord]; orders(o); };
 const insertNew = src => { const i = addPattern(src), o = [...S.song.order]; o.splice(S.ord + 1, 0, i); S.ord++; S.pat = i; orders(o); };
 $('#oNew').onclick = () => insertNew(); $('#oDup').onclick = () => insertNew(S.pat);
 function order() {
@@ -96,15 +98,15 @@ function insts() {
 $('#insts').onclick = e => {
   if (e.target.matches('input')) return;
   const d = e.target.closest('[data-i]'); if (!d) return; const i = +d.dataset.i;
-  if (moving && moving !== i) { const a = S.song.insts[moving], c = S.song.insts[i]; setInst(i, a); setInst(moving, c); toast(`Vaihdettu ${hex(moving)} ja ${hex(i)}. Patternien numerot pysyivät ennallaan.`); }
+  if (moving && moving !== i) { const a = S.song.insts[moving], c = S.song.insts[i]; setInst(i, a); setInst(moving, c); toast(fi`Vaihdettu ${hex(moving)} ja ${hex(i)}. Patternien numerot pysyivät ennallaan.`); }
   moving = 0; selInst(i);
 };
 $('#insts').ondblclick = e => { if (!e.target.matches('input')) view('sample'); };
 function rename(i = S.inst) { // nimi muokataan suoraan listassa
-  const x = S.song.insts[i]; if (!x) return toast('Valitse ensin sample');
+  const x = S.song.insts[i]; if (!x) return toast(fi('Valitse ensin sample'));
   if (i !== S.inst) selInst(i);
   const d = $('#insts').children[i - 1], inp = document.createElement('input'), old = x.name; let done = false;
-  inp.className = 'rename'; inp.maxLength = 28; inp.value = old; inp.spellcheck = false; inp.setAttribute('aria-label', 'Samplen nimi');
+  inp.className = 'rename'; inp.maxLength = 28; inp.value = old; inp.spellcheck = false; inp.setAttribute('aria-label', fi('Samplen nimi'));
   d.innerHTML = `<b>${hex(i)}</b> `; d.append(inp); inp.focus(); inp.select();
   const end = keep => {
     if (done) return; done = true; const name = inp.value.trim();
@@ -119,7 +121,7 @@ $('#iName').onclick = () => rename();
 $('#insts').oncontextmenu = e => { e.preventDefault(); const d = e.target.closest('[data-i]'); if (d) rename(+d.dataset.i); };
 $('#iLoad').onclick = () => pickFiles('audio/*', loadSamples);
 $('#iClr').onclick = () => S.song.insts[S.inst] && setInst(S.inst, null);
-$('#iSwap').onclick = () => { if (!S.song.insts[S.inst]) return; moving = S.inst; toast('Klikkaa listasta uusi paikka'); };
+$('#iSwap').onclick = () => { if (!S.song.insts[S.inst]) return; moving = S.inst; toast(fi('Klikkaa listasta uusi paikka')); };
 on('insts', insts); on('song', () => { $('#title').value = S.song.title; order(); refresh(); }); on('pattern', refresh);
 $('#title').onchange = e => { setSong({ title: e.target.value || 'nimeton' }); e.target.blur(); };
 
@@ -134,26 +136,26 @@ on('transport', () => { $('#playSong').classList.toggle('on', S.playing === 'son
 // ---------- tallennus ----------
 const server = (p, o) => fetch('/api/songs' + p, o).then(async r => { if (!r.ok) throw Error((await r.json()).error); return r; });
 async function save() {
-  toast('Tallennetaan…');
-  try { const r = await (await server('/' + encodeURIComponent(S.song.title), { method: 'PUT', body: stkEncode(S.song) })).json(); delete localStorage.unsaved; toast(`Biisi tallennettu: songs/${r.name}.stk${r.bytes > 1e6 ? `, ${(r.bytes / 1e6).toFixed(r.bytes > 1e7 ? 0 : 1)} Mt` : ''}` + (S.view === 'studio' ? '. Äänitteet tallentuvat levykirjastoon itsestään.' : '')); }
-  catch (e) { toast('Tallennus ei onnistunut: ' + e.message, true); }
+  toast(fi('Tallennetaan…'));
+  try { const r = await (await server('/' + encodeURIComponent(S.song.title), { method: 'PUT', body: stkEncode(S.song) })).json(); delete localStorage.unsaved; toast(fi`Biisi tallennettu: songs/${r.name}.stk${r.bytes > 1e6 ? `, ${(r.bytes / 1e6).toFixed(r.bytes > 1e7 ? 0 : 1)} Mt` : ''}` + (S.view === 'studio' ? fi('. Äänitteet tallentuvat levykirjastoon itsestään.') : '')); }
+  catch (e) { toast(fi('Tallennus ei onnistunut: ') + e.message, true); }
 }
 async function saveSmall() { // oma nimi, jotta pieni versio ei koskaan korvaa täyttä
-  const title = S.song.title.replace(/ pieni$/, '') + ' pieni'; toast('Pakataan…');
-  try { const r = await (await server('/' + encodeURIComponent(title) + '?small=1', { method: 'PUT', body: stkEncode({ ...S.song, title }) })).json(); toast(`Pieni versio tallennettu: songs/${r.name}.stk, ${(r.bytes / 1e6).toFixed(1)} Mt. Auki oleva biisi ei muuttunut.`); }
-  catch (e) { toast('Tallennus ei onnistunut: ' + e.message, true); }
+  const title = S.song.title.replace(/ pieni$/, '') + fi(' pieni'); toast(fi('Pakataan…'));
+  try { const r = await (await server('/' + encodeURIComponent(title) + '?small=1', { method: 'PUT', body: stkEncode({ ...S.song, title }) })).json(); toast(fi`Pieni versio tallennettu: songs/${r.name}.stk, ${(r.bytes / 1e6).toFixed(1)} Mt. Auki oleva biisi ei muuttunut.`); }
+  catch (e) { toast(fi('Tallennus ei onnistunut: ') + e.message, true); }
 }
 async function openFile(f) {
   try {
     let b = await f.arrayBuffer(); if (new TextDecoder('latin1').decode(b.slice(0, 4)) === 'STKF') b = await (await fetch('/api/unpack', { method: 'POST', body: b })).arrayBuffer(); // pakattu tiedosto suoraan songs-kansiosta
     const x = f.name.split('.').pop().toLowerCase();
     const s = x === 'stk' ? stkDecode(b) : x === 'xm' ? xmDecode(b) : modDecode(b);
-    stopPlay(); loadSong(s); view('pattern'); S.changed = true; delete localStorage.unsaved; toast(`${s.title}: ${s.channels} raitaa, ${s.patterns.length} patternia`);
+    stopPlay(); loadSong(s); view('pattern'); S.changed = true; delete localStorage.unsaved; toast(fi`${s.title}: ${s.channels} raitaa, ${s.patterns.length} patternia`);
   } catch (e) { toast(`${f.name}: ${e.message}`, true); }
 }
 async function openDialog() {
-  let names = []; try { names = await (await server('')).json(); } catch { toast('Palvelin ei vastaa', true); }
-  const d = dialog(`<div>Avaa biisi</div><div class="well list">${names.map(n => `<div data-n="${esc(n)}">${esc(n)}</div>`).join('') || '<div><i>Ei tallennettuja biisejä</i></div>'}</div><div class="end"><button data-f>Tiedosto (.mod .xm .stk)…</button><button data-x>Peru</button></div>`);
+  let names = []; try { names = await (await server('')).json(); } catch { toast(fi('Palvelin ei vastaa'), true); }
+  const d = dialog(fi`<div>Avaa biisi</div><div class="well list">${names.map(n => `<div data-n="${esc(n)}">${esc(n)}</div>`).join('') || fi('<div><i>Ei tallennettuja biisejä</i></div>')}</div><div class="end"><button data-f>Tiedosto (.mod .xm .stk)…</button><button data-x>Peru</button></div>`);
   d.querySelector('[data-f]').onclick = () => { d.close(); pickFiles('.mod,.xm,.stk', fs => openFile(fs[0]), false); };
   d.querySelectorAll('[data-n]').forEach(el => el.onclick = async () => { d.close(); try { const r = await server('/' + encodeURIComponent(el.dataset.n)); openFile(new File([await r.blob()], el.dataset.n + '.stk')); } catch (e) { toast(e.message, true); } });
 }
@@ -166,23 +168,24 @@ async function exportWav() {
     if (Ls.length % 100 === 0) { toast(`WAV: ${Math.round(n / 44100)} s`); await new Promise(r => setTimeout(r)); }
   }
   const cat = a => { const o = new Float32Array(n); a.forEach((x, i) => o.set(x, i * N)); return o; };
-  download(new Blob([wavEncode(cat(Ls), cat(Rs), 44100)], { type: 'audio/wav' }), S.song.title + '.wav'); toast(`WAV valmis, ${Math.round(n / 44100)} s`);
+  download(new Blob([wavEncode(cat(Ls), cat(Rs), 44100)], { type: 'audio/wav' }), S.song.title + '.wav'); toast(fi`WAV valmis, ${Math.round(n / 44100)} s`);
 }
 $('#save').onclick = save; $('#open').onclick = openDialog;
 let interp = +(localStorage.interp ?? 2), amp = +(localStorage.amp ?? 0.5);
 const cfg = () => { post({ t: 'cfg', v: { interp, amp } }); localStorage.interp = interp; localStorage.amp = amp; };
 $('#more').onclick = () => {
-  const d = dialog(`<div class="grid2" style="gap:4px"><button data-a="new">Uusi tyhjä biisi</button><button data-a="demo">Lataa demobiisi</button><button data-a="wav">Vie biisi WAV-tiedostoksi</button><button data-a="stk">Lataa .stk-tiedosto koneelle</button><button data-a="small" title="Häviöllinen Ogg-pakkaus omalla nimellään, noin 1/8 täydestä koosta">Tallenna pieni versio</button><button data-a="interp"></button><button data-a="help">Ohje</button></div><div class="amp"></div><div class="end"><button data-x>Sulje</button></div>`);
-  const ib = d.querySelector('[data-a=interp]'), lab = () => { ib.textContent = 'Sampleäänet: ' + ['karhea (Amiga)', 'lineaarinen', 'pehmeä'][interp]; }; lab();
-  d.querySelector('.amp').append(spin('Päävolume, %', { get: () => Math.round(amp * 100), set: v => { amp = v / 100; cfg(); }, min: 5, max: 200, step: 5 }));
+  const d = dialog(fi`<div class="grid2" style="gap:4px"><button data-a="new">Uusi tyhjä biisi</button><button data-a="demo">Lataa demobiisi</button><button data-a="wav">Vie biisi WAV-tiedostoksi</button><button data-a="stk">Lataa .stk-tiedosto koneelle</button><button data-a="small" title="Häviöllinen Ogg-pakkaus omalla nimellään, noin 1/8 täydestä koosta">Tallenna pieni versio</button><button data-a="interp"></button><button data-a="help">Ohje</button></div><div class="amp"></div><div class="end"><button data-x>Sulje</button></div>`);
+  d.querySelector('.grid2').append(btn(LANG === 'fi' ? 'In English' : 'Suomeksi', () => setLang(LANG === 'fi' ? 'en' : 'fi'), LANG === 'fi' ? 'Switch the user interface to English' : 'Vaihda käyttöliittymä suomeksi'));
+  const ib = d.querySelector('[data-a=interp]'), lab = () => { ib.textContent = fi('Sampleäänet: ') + [fi('karhea (Amiga)'), fi('lineaarinen'), fi('pehmeä')][interp]; }; lab();
+  d.querySelector('.amp').append(spin(fi('Päävolume, %'), { get: () => Math.round(amp * 100), set: v => { amp = v / 100; cfg(); }, min: 5, max: 200, step: 5 }));
   const act = { new: async () => { if (ask()) { loadSong(await freshSong()); view('pattern'); S.changed = true; delete localStorage.unsaved; } }, demo: () => { if (ask()) { loadSong(demoSong()); view('pattern'); S.changed = true; delete localStorage.unsaved; } }, wav: exportWav, small: saveSmall, stk: () => download(stkEncode(S.song), S.song.title + '.stk'), help };
   ib.onclick = () => { interp = (interp + 1) % 3; cfg(); lab(); };
   for (const k in act) d.querySelector(`[data-a=${k}]`).onclick = () => { d.close(); act[k](); };
 };
-const ask = () => !localStorage.unsaved || confirm('Nykyinen biisi korvataan. Jatketaanko?');
+const ask = () => !localStorage.unsaved || confirm(fi('Nykyinen biisi korvataan. Jatketaanko?'));
 function help() {
   const t = r => `<table>${r.map(([a, b]) => `<tr><td>${a}</td><td>${b}</td></tr>`).join('')}</table>`;
-  dialog(`<div class="scroll"><div>Näppäimet</div>${t([['Enter / F5', 'Soita biisi tai seis'], ['Shift+Enter / F6', 'Soita pattern'], ['F7', 'Soita kursorin riviltä'], ['F8', 'Seis'], ['Välilyönti', 'Editointi päälle/pois. Sample- ja Studio-näkymässä soittaa valinnan.'], ['Z–M, Q–P', 'Nuotit kahdessa oktaavissa, mustat koskettimet rivin yläpuolella'], ['1 tai &lt;', 'Nuotin lopetus'], ['+ ja –', 'Oktaavi'], ['Cmd+↑↓', 'Instrumentti'], ['F2', 'Nimeä sample'], ['F3 / tuplaklikkaus', 'Valitse kursorin raidalla soiva sample listasta'], ['Alt+←→', 'Soittolistan rivi. Shift+Alt+←→ siirtää riviä, samoin raahaus hiirellä.'], ['Shift+Cmd+←→', 'Siirrä raitaa. Hiirellä raahaa raidan otsikosta, Shift pohjassa vain tässä patternissa.'], ['Alt+↑↓', 'Transponoi valinta, Shift = oktaavi'], ['Shift+nuolet', 'Valitse alue. Cmd+A raita, uudestaan koko pattern.'], ['Raahaus', 'Valitsee alueen. Rulla ja reunat vierittävät samalla, Shift+klikkaus jatkaa valintaa, Esc poistaa sen.'], ['Alt+raahaus', 'Kopioi ruudun tai valinnan toiseen kohtaan. Alt+Shift+raahaus siirtää sen.'], ['Cmd+C X V Z', 'Kopioi, leikkaa, liitä, kumoa (Shift+Cmd+Z palauta)'], ['Delete', 'Tyhjennä kenttä tai valinta'], ['Shift+Backspace', 'Poista rivi raidalta, Alt+Enter lisää rivin'], ['Alt+1 2 3', 'Pattern, Sample, Studio']])}<br><div>Efektit</div>${t(Object.entries(FX).map(([k, v]) => [k + 'xx', v]))}</div><div class="end"><button data-x>Sulje</button></div>`);
+  dialog(fi`<div class="scroll"><div>Näppäimet</div>${t([['Enter / F5', fi('Soita biisi tai seis')], ['Shift+Enter / F6', fi('Soita pattern')], ['F7', fi('Soita kursorin riviltä')], ['F8', fi('Seis')], [fi('Välilyönti'), fi('Editointi päälle/pois. Sample- ja Studio-näkymässä soittaa valinnan.')], ['Z–M, Q–P', fi('Nuotit kahdessa oktaavissa, mustat koskettimet rivin yläpuolella')], [fi('1 tai &lt;'), fi('Nuotin lopetus')], [fi('+ ja –'), fi('Oktaavi')], ['Cmd+↑↓', fi('Instrumentti')], ['F2', fi('Nimeä sample')], [fi('F3 / tuplaklikkaus'), fi('Valitse kursorin raidalla soiva sample listasta')], ['Alt+←→', fi('Soittolistan rivi. Shift+Alt+←→ siirtää riviä, samoin raahaus hiirellä.')], ['Shift+Cmd+←→', fi('Siirrä raitaa. Hiirellä raahaa raidan otsikosta, Shift pohjassa vain tässä patternissa.')], ['Alt+↑↓', fi('Transponoi valinta, Shift = oktaavi')], [fi('Shift+nuolet'), fi('Valitse alue. Cmd+A raita, uudestaan koko pattern.')], [fi('Raahaus'), fi('Valitsee alueen. Rulla ja reunat vierittävät samalla, Shift+klikkaus jatkaa valintaa, Esc poistaa sen.')], [fi('Alt+raahaus'), fi('Kopioi ruudun tai valinnan toiseen kohtaan. Alt+Shift+raahaus siirtää sen.')], ['Cmd+C X V Z', fi('Kopioi, leikkaa, liitä, kumoa (Shift+Cmd+Z palauta)')], ['Delete', fi('Tyhjennä kenttä tai valinta')], ['Shift+Backspace', fi('Poista rivi raidalta, Alt+Enter lisää rivin')], ['Alt+1 2 3', 'Pattern, Sample, Studio']])}<br><div>Efektit</div>${t(Object.entries(FX).map(([k, v]) => [k + 'xx', v]))}</div><div class="end"><button data-x>Sulje</button></div>`);
 }
 
 // ---------- näppäimistö ----------
@@ -229,7 +232,7 @@ function scopes() {
   for (let c = 0; c < n; c++) {
     const x = (c % cols) * cw, y = (c / cols | 0) * ch, m = S.mute[c], A = S.scopes;
     g.fillStyle = '#35312a'; if (c % cols) g.fillRect(x, y, 1, ch); if (c >= cols) g.fillRect(x, y, cw, 1);
-    g.fillStyle = m ? '#6b6352' : c === S.ch ? '#f0a43a' : '#8a8069'; g.fillText(m ? `${c + 1} mykkä` : `${c + 1}`, x + 5, y + 14);
+    g.fillStyle = m ? '#6b6352' : c === S.ch ? '#f0a43a' : '#8a8069'; g.fillText(m ? fi`${c + 1} mykkä` : `${c + 1}`, x + 5, y + 14);
     g.strokeStyle = m ? '#4b4538' : '#9bcb5c'; g.lineWidth = 1; g.beginPath();
     let z = 0; // liipaisu nollan ylityksestä pitää aallon paikallaan
     if (A && A.length >= (c + 1) * 256) { for (let k = 1; k < 100; k++) if (A[c * 256 + k - 1] <= 0 && A[c * 256 + k] > 0) { z = k; break; } for (let k = 0; k < 156; k++) g.lineTo(x + 2 + k / 155 * (cw - 4), y + ch / 2 - clamp(A[c * 256 + z + k] * 0.8, -1, 1) * (ch / 2 - 2)); }

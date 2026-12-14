@@ -4,6 +4,7 @@
 # dependencies = ["demucs==4.0.1", "torch>=2.6,<2.9", "torchaudio>=2.6,<2.9", "soundfile", "numpy<3"]
 # ///
 """Stem Tracker -palvelin: staattiset tiedostot, levykirjasto ja raitojen erottelu (Demucs)."""
+import lang
 import json, re, shutil, subprocess, sys, threading, time, traceback, webbrowser
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
@@ -36,7 +37,8 @@ def entry(d):
             "trimmed": (d / "orig" / "mix.flac").exists(), "origStems": any((d / "orig" / f"{s}.flac").exists() for s in ORDER), **job}
 
 
-def aisample(job, body, q):
+def aisample(job, body, q, lg="fi"):
+    lang.use(lg)
     try:
         import io, soundfile as sf
         import ai
@@ -49,14 +51,15 @@ def aisample(job, body, q):
         job.update(status="error", error=str(e) or type(e).__name__)
 
 
-def assisted(job, body):
+def assisted(job, body, lg="fi"):
+    lang.use(lg)
     try:
         import assist
         job["result"] = assist.run(json.loads(body), job)
         job["status"] = "done"
     except Exception as e:
         traceback.print_exc()
-        job.update(status="error", error=f"Claude ei vastannut: {e}")
+        job.update(status="error", error=lang.L("Claude ei vastannut: ", "Claude didn't respond: ") + str(e))
 
 
 def every(change=None):
@@ -224,7 +227,7 @@ class H(SimpleHTTPRequestHandler):
 
     def file(self, p):
         if not p.is_file():
-            return self.out({"error": "ei löydy"}, 404)
+            return self.out({"error": lang.L("ei löydy", "not found")}, 404)
         self.send_response(200)
         self.send_header("Content-Type", self.guess_type(str(p)))
         self.send_header("Content-Length", str(p.stat().st_size))
@@ -241,9 +244,10 @@ class H(SimpleHTTPRequestHandler):
         return self.rfile.read(int(self.headers.get("Content-Length", 0)))
 
     def route(self, method):
+        lang.use(lang.of(self.headers))
         if not self.ok():
             self.close_connection = True
-            return self.out({"error": "kielletty"}, 403)
+            return self.out({"error": lang.L("kielletty", "forbidden")}, 403)
         u = urlparse(self.path)
         q = {k: v[0] for k, v in parse_qs(u.query).items()}
         p = [slug(unquote(x)) for x in u.path.strip("/").split("/")]
@@ -263,21 +267,21 @@ class H(SimpleHTTPRequestHandler):
             case ("POST", "rec", name, "append"):
                 b, f = self.body(), REC / f"{name}.pcm"
                 if int(q.get("at", -1)) != (f.stat().st_size if f.exists() else 0):
-                    return self.out({"error": "äänitteestä puuttuu pala"}, 409)
+                    return self.out({"error": lang.L("äänitteestä puuttuu pala", "a chunk of the recording is missing")}, 409)
                 with f.open("ab") as h:
                     h.write(b)
                 return self.out({})
             case ("POST", "rec", name, "finish"):
                 self.body()
                 e = finish(REC / f"{name}.pcm", name)
-                return self.out(e) if e else self.out({"error": "äänitettä ei löydy"}, 404)
+                return self.out(e) if e else self.out({"error": lang.L("äänitettä ei löydy", "recording not found")}, 404)
             case ("GET", "library", id_) if (LIB / id_).is_dir():
                 return self.out(entry(LIB / id_))
             case ("GET", "library", id_, f):
                 return self.file(LIB / id_ / f)
             case ("DELETE", "library", id_) if (LIB / id_ / "mix.flac").exists():
                 if jobs.get(id_, {}).get("status") in ("queued", "loading", "running"):
-                    return self.out({"error": "erottelu kesken"}, 409)
+                    return self.out({"error": lang.L("erottelu kesken", "separation in progress")}, 409)
                 shutil.rmtree(LIB / id_)
                 jobs.pop(id_, None)
                 return self.out({})
@@ -292,9 +296,9 @@ class H(SimpleHTTPRequestHandler):
                 self.body()
                 d, cut = LIB / id_, p[1] == "trim"
                 if jobs.get(id_, {}).get("status") in ("queued", "loading", "running"):
-                    return self.out({"error": "erottelu kesken"}, 409)
+                    return self.out({"error": lang.L("erottelu kesken", "separation in progress")}, 409)
                 if cut == (d / "orig").exists():
-                    return self.out({"error": "äänite on jo rajattu" if cut else "äänitettä ei ole rajattu"}, 409)
+                    return self.out({"error": lang.L("äänite on jo rajattu", "the recording is already trimmed") if cut else lang.L("äänitettä ei ole rajattu", "the recording is not trimmed")}, 409)
                 trim(d, int(q["a"]), int(q["b"])) if cut else untrim(d)
                 return self.out(entry(d))
             case ("POST", "ai"):
@@ -302,14 +306,14 @@ class H(SimpleHTTPRequestHandler):
                 aijobs[id_] = {"status": "odottaa"}
                 for old in list(aijobs)[:-8]:
                     aijobs.pop(old)
-                threading.Thread(target=aisample, args=(aijobs[id_], self.body(), q), daemon=True).start()
+                threading.Thread(target=aisample, args=(aijobs[id_], self.body(), q, lang.of(self.headers)), daemon=True).start()
                 return self.out({"job": id_})
             case ("POST", "assist"):
                 id_ = str(time.time_ns())
                 aijobs[id_] = {"status": "odottaa"}
                 for old in list(aijobs)[:-8]:
                     aijobs.pop(old)
-                threading.Thread(target=assisted, args=(aijobs[id_], self.body()), daemon=True).start()
+                threading.Thread(target=assisted, args=(aijobs[id_], self.body(), lang.of(self.headers)), daemon=True).start()
                 return self.out({"job": id_})
             case ("GET", "ai", id_) if id_ in aijobs:
                 return self.out(aijobs[id_])
@@ -339,7 +343,7 @@ class H(SimpleHTTPRequestHandler):
             case ("GET", "songs", name):
                 import pack
                 f = SONGS / f"{name}.stk"
-                return self.bytes(pack.unpack(f.read_bytes())) if f.is_file() else self.out({"error": "ei löydy"}, 404)
+                return self.bytes(pack.unpack(f.read_bytes())) if f.is_file() else self.out({"error": lang.L("ei löydy", "not found")}, 404)
             case ("POST", "unpack"):
                 import pack
                 return self.bytes(pack.unpack(self.body()))
@@ -352,7 +356,7 @@ class H(SimpleHTTPRequestHandler):
                 tmp.replace(SONGS / f"{name}.stk")
                 return self.out({"name": name, "bytes": len(small), "raw": len(raw)})
         self.body()
-        self.out({"error": "ei löydy"}, 404)
+        self.out({"error": lang.L("ei löydy", "not found")}, 404)
 
     def handle_any(self):
         try:

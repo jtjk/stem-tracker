@@ -1,5 +1,6 @@
 // Tiedostomuodot: WAV, MOD, XM ja oma .stk
 import { STRIDE, F, OFF } from './engine.js';
+import { fi } from './i18n.js';
 
 export const newPattern = (rows = 64) => ({ rows, data: new Uint8Array(rows * STRIDE * F) });
 export const newSong = () => ({
@@ -54,7 +55,7 @@ const text = (u, o, n) => String.fromCharCode(...u.subarray(o, o + n)).replace(/
 export function modDecode(buf) {
   const u = new Uint8Array(buf), d = new DataView(buf), tag = text(u, 1080, 4);
   const ch = /^(M.K.|M!K!|FLT4|4CHN)$/.test(tag) ? 4 : /^(\d+)CHN?$/.test(tag) ? parseInt(tag) : /^\d\dCH$/.test(tag) ? parseInt(tag) : /^(OCTA|CD81|FLT8)$/.test(tag) ? 8 : 0;
-  if (!ch || ch > STRIDE) throw Error('Tuntematon MOD-tyyppi: ' + tag);
+  if (!ch || ch > STRIDE) throw Error(fi('Tuntematon MOD-tyyppi: ') + tag);
   const s = newSong();
   s.title = text(u, 0, 20) || 'mod'; s.channels = ch; s.amiga = true;
   s.chPan = Array.from({ length: STRIDE }, (_, i) => [1, 2].includes(i % 4) ? 192 : 64);
@@ -89,7 +90,7 @@ export function modDecode(buf) {
 // ---------- XM ----------
 export function xmDecode(buf) {
   const u = new Uint8Array(buf), d = new DataView(buf), u16 = o => d.getUint16(o, true), u32 = o => d.getUint32(o, true);
-  if (text(u, 0, 15) !== 'Extended Module') throw Error('Ei ole XM-tiedosto');
+  if (text(u, 0, 15) !== 'Extended Module') throw Error(fi('Ei ole XM-tiedosto'));
   const s = newSong(), hs = u32(60), ni = u16(72);
   s.title = text(u, 17, 20) || 'xm'; s.restart = u16(66); s.channels = Math.min(STRIDE, u16(68)); const ch = u16(68), np = u16(70);
   s.amiga = !(u16(74) & 1); s.speed = u16(76) || 6; s.bpm = u16(78) || 125; s.order = [...u.subarray(80, 80 + u16(64))];

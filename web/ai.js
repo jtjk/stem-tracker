@@ -2,6 +2,7 @@
 import { Engine, STRIDE, F, KEYNOTE } from './engine.js';
 import { newInst, newSong, newPattern, wavEncode } from './formats.js';
 import { S, ctx, hex, post, emit, clamp, dialog, btn, toast, setInst, selInst, setSong, freeSlot, touch } from './core.js';
+import { fi } from './i18n.js';
 
 const SR = 44100, C4 = 261.6256;
 
@@ -68,8 +69,8 @@ function looped(r, x, times) { // kuvio neljästi, jotta sauman kuulee, rumpu ke
 
 export async function aiSample(label, L, R, before, wide, kind) {
   const mode = kind ? 'note' : await new Promise(ok => {
-    const d = dialog(`<div>AI-sample: ${label}, ${(L.length / SR).toFixed(1)} s</div><div class="aiPick"></div><div class="end"><button data-x>Peru</button></div>`);
-    for (const [m, t, x] of [['loops', 'Kuviot loopeiksi', 'Ääni säilyy sellaisena kuin se on. Epäpuhtaudet pois, saumaton looppi, ja joka kirjain soittaa oman kuvionsa: Z ensimmäisen, X seuraavan.'], ['note', 'Yksi ääni soittimeksi', 'Nuotista lyhyt soitin kaikille korkeuksille ja melodia. Rummusta puhdas isku, joka pysyy rumpuna. Koko rumpuraidasta jokainen rumpu omalle näppäimelleen.']]) {
+    const d = dialog(fi`<div>AI-sample: ${label}, ${(L.length / SR).toFixed(1)} s</div><div class="aiPick"></div><div class="end"><button data-x>Peru</button></div>`);
+    for (const [m, t, x] of [['loops', fi('Kuviot loopeiksi'), fi('Ääni säilyy sellaisena kuin se on. Epäpuhtaudet pois, saumaton looppi, ja joka kirjain soittaa oman kuvionsa: Z ensimmäisen, X seuraavan.')], ['note', fi('Yksi ääni soittimeksi'), fi('Nuotista lyhyt soitin kaikille korkeuksille ja melodia. Rummusta puhdas isku, joka pysyy rumpuna. Koko rumpuraidasta jokainen rumpu omalle näppäimelleen.')]]) {
       const w = document.createElement('div'); w.append(btn(t, () => { ok(m); d.close(); }, '', m === 'loops' ? 'go' : '')); const s = document.createElement('p'); s.textContent = x; w.append(s); d.querySelector('.aiPick').append(w);
     }
     d.addEventListener('close', () => ok(null), { once: true });
@@ -79,42 +80,42 @@ export async function aiSample(label, L, R, before, wide, kind) {
   let shut = false, node = null; const hush = () => { if (node) { node.onended = null; node.stop(); node = null; } };
   const d = dialog(`<div>AI-sample: ${label}, ${(L.length / SR).toFixed(1)} s</div><div class="well aiLog"></div><div class="end"></div>`), log = d.querySelector('.aiLog'), end = d.querySelector('.end');
   d.addEventListener('close', () => { shut = true; hush(); }, { once: true });
-  end.append(btn('Peru', () => d.close())); const say = t => { log.textContent = t; };
+  end.append(btn(fi('Peru'), () => d.close())); const say = t => { log.textContent = t; };
   let job;
   try {
-    say('Lähetetään raita paikalliselle palvelimelle…');
+    say(fi('Lähetetään raita paikalliselle palvelimelle…'));
     const call = async (p, o) => { const r = await fetch('/api/' + p, o), j = await r.json(); if (!r.ok) throw Error(j.error); return j; };
     const { job: id } = await call(`ai?mode=${mode}&kind=${kind || ''}&lane=${wide.lane}` + (mode === 'note' ? `&a=${wide.a}&b=${wide.b}` : ''), { method: 'POST', body: mode === 'note' ? wavEncode(wide.L, wide.R, SR) : wavEncode(L, R, SR) }), t0 = performance.now();
     while (!shut) {
       job = await call('ai/' + id); if (job.status === 'done') break; if (job.status === 'error') throw Error(job.error);
-      say({ iskut: 'Etsitään ja verrataan lyöntejä…', analyysi: 'Etsitään nuotteja raidasta…', claude: `Löytyi ${job.found} ääntä. ${mode === 'loops' ? 'Claude etsii kuviot ja niiden toistot…' : 'Claude valitsee parhaan ja siivoaa melodian…'} ${Math.round((performance.now() - t0) / 1000)} s`, sample: 'Rakennetaan sample…' }[job.status] || 'Odotetaan…');
+      say({ iskut: fi('Etsitään ja verrataan lyöntejä…'), analyysi: fi('Etsitään nuotteja raidasta…'), claude: fi`Löytyi ${job.found} ääntä. ${mode === 'loops' ? fi('Claude etsii kuviot ja niiden toistot…') : fi('Claude valitsee parhaan ja siivoaa melodian…')} ${Math.round((performance.now() - t0) / 1000)} s`, sample: fi('Rakennetaan sample…') }[job.status] || fi('Odotetaan…'));
       await new Promise(r => setTimeout(r, 400));
     }
-  } catch (e) { if (shut) return toast('AI-sample: ' + e.message, true); say(e.message); end.replaceChildren(btn('Sulje', () => d.close())); return; }
+  } catch (e) { if (shut) return toast('AI-sample: ' + e.message, true); say(e.message); end.replaceChildren(btn(fi('Sulje'), () => d.close())); return; }
   if (shut) return;
   const r = job.result, one = r.mode === 'hit', off = mode === 'note' && (one || r.mode === 'kit') ? wide : { L, R };
   const a = Math.round(r.start * SR), z = Math.min(off.L.length, one ? Math.round(r.end * SR) : a + Math.round(r.rows * r.unit * SR)), silent = !one && !(r.sequence || r.melody).length;
   const orig = ctx.createBuffer(2, Math.max(1, z - a), SR); orig.copyToChannel(off.L.slice(a, z), 0); orig.copyToChannel((off.R || off.L).slice(a, z), 1);
   const made = one ? plain(r) : silent ? null : render(r);
   const loops = !!r.slices, KEY = 'ZXCVBNM';
-  if (loops) say(`${r.comment}\n\n${r.labels.map((t, k) => `${KEY[k]}: ${t} (${(r.info?.[k] || r.slices[k]).cleaned ? `puhdistettu ${(r.info?.[k] || r.slices[k]).cleaned} toiston avulla` : 'liian vähän toistoja vertailuun'})`).join('\n')}\n${r.cycle ? `Looppi ${r.cycle.toFixed(2)} s, ` : ''}${bpm(r)} BPM`);
+  if (loops) say(`${r.comment}\n\n${r.labels.map((t, k) => `${KEY[k]}: ${t} (${(r.info?.[k] || r.slices[k]).cleaned ? fi`puhdistettu ${(r.info?.[k] || r.slices[k]).cleaned} toiston avulla` : fi('liian vähän toistoja vertailuun')})`).join('\n')}\n${r.cycle ? fi`Looppi ${r.cycle.toFixed(2)} s, ` : ''}${bpm(r)} BPM`);
   else if (one) say(`${r.comment}\n\nSample "${r.name}": ${r.seconds.toFixed(2)} s`);
-  else say(`${r.comment}\n\nSample "${r.name}": ${r.seconds.toFixed(2)} s${r.le ? ', looppaa' : ''}, lähde ${r.source}\nMelodia: ${r.melody.length} nuottia, ${r.rows} riviä, ${bpm(r)} BPM`);
+  else say(fi`${r.comment}\n\nSample "${r.name}": ${r.seconds.toFixed(2)} s${r.le ? fi(', looppaa') : ''}, lähde ${r.source}\nMelodia: ${r.melody.length} nuottia, ${r.rows} riviä, ${bpm(r)} BPM`);
   const listen = document.createElement('div'); listen.className = 'grid2';
-  const play = (b, t, buf) => { const was = node?.b === b; hush(); listen.querySelectorAll('button').forEach(x => { x.textContent = x.dataset.t; }); if (was) return; ctx.resume(); node = ctx.createBufferSource(); node.b = b; node.buffer = buf; node.connect(ctx.destination); node.onended = () => { node = null; b.textContent = b.dataset.t; }; node.start(); b.textContent = '■ Seis'; };
-  for (const [t, buf] of [['▶ Alkuperäinen', orig], ...(made ? [['▶ AI-versio', made]] : []), ...(loops ? r.slices.map((x, k) => [`▶ ${KEY[k]}`, looped(r, x, r.mode === 'loops' ? 4 : 1)]) : [])]) { const b = btn(t, () => play(b, t, buf)); b.dataset.t = t; listen.append(b); }
+  const play = (b, t, buf) => { const was = node?.b === b; hush(); listen.querySelectorAll('button').forEach(x => { x.textContent = x.dataset.t; }); if (was) return; ctx.resume(); node = ctx.createBufferSource(); node.b = b; node.buffer = buf; node.connect(ctx.destination); node.onended = () => { node = null; b.textContent = b.dataset.t; }; node.start(); b.textContent = fi('■ Seis'); };
+  for (const [t, buf] of [[fi('▶ Alkuperäinen'), orig], ...(made ? [[fi('▶ AI-versio'), made]] : []), ...(loops ? r.slices.map((x, k) => [`▶ ${KEY[k]}`, looped(r, x, r.mode === 'loops' ? 4 : 1)]) : [])]) { const b = btn(t, () => play(b, t, buf)); b.dataset.t = t; listen.append(b); }
   if (loops) listen.className = 'aiKeys'; log.after(listen);
   const put = melody => {
-    const slot = S.song.insts[S.inst] ? freeSlot(S.inst) || freeSlot() : S.inst; if (!slot) return toast('Instrumenttipaikat täynnä', true);
+    const slot = S.song.insts[S.inst] ? freeSlot(S.inst) || freeSlot() : S.inst; if (!slot) return toast(fi('Instrumenttipaikat täynnä'), true);
     setInst(slot, instrument(r)); selInst(slot);
-    if (!melody) { d.close(); return toast(`Sample ${hex(slot)} "${r.name}" valmis. Soita näppäimillä ${loops ? [...KEY.slice(0, r.slices.length)].join(' ') : 'Z–M ja Q–P'}.`); }
-    const { out, lanes } = patterns(r, slot), base = S.song.patterns.length; if (base + out.length > 256) return toast('Patternit loppuivat (256)', true);
+    if (!melody) { d.close(); return toast(fi`Sample ${hex(slot)} "${r.name}" valmis. Soita näppäimillä ${loops ? [...KEY.slice(0, r.slices.length)].join(' ') : fi('Z–M ja Q–P')}.`); }
+    const { out, lanes } = patterns(r, slot), base = S.song.patterns.length; if (base + out.length > 256) return toast(fi('Patternit loppuivat (256)'), true);
     out.forEach((pat, i) => { S.song.patterns.push(pat); post({ t: 'pat', i: base + i, pat }); });
     const o = [...S.song.order]; o.splice(S.ord + 1, 0, ...out.map((_, i) => base + i)); if (S.song.channels <= lanes) setSong({ channels: lanes + 1 });
     setSong({ order: o }); S.ord++; S.pat = base; S.row = 0; S.ch = 0; S.col = 0; S.sel = null; touch(); d.close(); emit('goto', 'pattern');
-    toast(`${r.mode === 'kit' ? 'Rytmi' : 'Melodia'} on patternissa ${hex(base)}${out.length > 1 ? '–' + hex(base + out.length - 1) : ''}, sample ${hex(slot)}. ▶ Pattern soittaa.`);
+    toast(fi`${r.mode === 'kit' ? fi('Rytmi') : fi('Melodia')} on patternissa ${hex(base)}${out.length > 1 ? '–' + hex(base + out.length - 1) : ''}, sample ${hex(slot)}. ▶ Pattern soittaa.`);
   };
   before();
-  end.replaceChildren(btn('Hylkää', () => d.close()), ...(mode === 'note' ? [btn(r.mode === 'note' ? 'Tee iskuna' : 'Tee nuottina', () => { d.close(); setTimeout(() => aiSample(label, L, R, before, wide, r.mode === 'note' ? 'hit' : 'tone'), 50); }, 'Jos tunnistus meni väärin, käsittele ääni toisella tavalla')] : []),
-    ...(made && !one ? [btn('Vain sample', () => put(false)), btn(r.mode === 'kit' ? 'Rummut ja rytmi trackeriin' : 'Sample ja melodia trackeriin', () => put(true), '', 'go')] : [btn('Sample trackeriin', () => put(false), '', 'go')]));
+  end.replaceChildren(btn(fi('Hylkää'), () => d.close()), ...(mode === 'note' ? [btn(r.mode === 'note' ? fi('Tee iskuna') : fi('Tee nuottina'), () => { d.close(); setTimeout(() => aiSample(label, L, R, before, wide, r.mode === 'note' ? 'hit' : 'tone'), 50); }, fi('Jos tunnistus meni väärin, käsittele ääni toisella tavalla'))] : []),
+    ...(made && !one ? [btn(fi('Vain sample'), () => put(false)), btn(r.mode === 'kit' ? fi('Rummut ja rytmi trackeriin') : fi('Sample ja melodia trackeriin'), () => put(true), '', 'go')] : [btn(fi('Sample trackeriin'), () => put(false), '', 'go')]));
 }

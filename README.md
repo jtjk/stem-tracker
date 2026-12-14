@@ -1,7 +1,7 @@
 # Stem Tracker
 
 A FastTracker-style multichannel music tracker that can record any audio playing on your computer, split it into stems and let you sample from them.
-It's a toy project. **The UI is in Finnish for now.** Button names below are given in Finnish with an English translation. Contributions, including translations, are welcome.
+It's a toy project. The UI is in **English and Finnish**: it follows the browser language, and *More… → Suomeksi / In English* switches it. Contributions are welcome.
 
 ![Pattern editor](docs/pattern.png)
 
@@ -13,15 +13,15 @@ It's a toy project. **The UI is in Finnish for now.** Button names below are giv
 - Recording of system audio, a microphone or an audio file, with stem separation by [Demucs](https://github.com/facebookresearch/demucs) (4 or 6 stems)
 - Sample editor: trim silence, level, crossfade loops, 8-bit and more
 - Shared sample library available in every song
-- **Tracker-kopio** (tracker copy): turns a recording into a pattern-based tracker song that sums back to the original sample-for-sample, ready for remixing
-- **Tiivistä** (compact) and **Pilko** (chop): merge similar bars into a compact remix version, or chop bars into per-row slices
+- **Tracker copy**: turns a recording into a pattern-based tracker song that sums back to the original sample-for-sample, ready for remixing
+- **Compact** and **Chop**: merge similar bars into a compact remix version, or chop bars into per-row slices
 - Optional AI features (see below)
 
 ## Requirements
 
 - macOS (tested; Linux should work) with [uv](https://docs.astral.sh/uv/). On first start, uv installs Demucs and PyTorch, about 2 GB
 - **Google Chrome**, or another Chromium-based browser
-- Optional: the [Claude Code](https://claude.com/claude-code) `claude` command, needed for the AI features: AI-sample, AI-muokkaa (AI edit), AI-arvio (AI review) and AI-versio (AI remake)
+- Optional: the [Claude Code](https://claude.com/claude-code) `claude` command, needed for the AI features: AI-sample, AI edit, AI review and AI remake
 
 ## Running
 
@@ -47,6 +47,11 @@ The AI features call the local `claude -p` command instead of the Anthropic API 
 It also saves tokens: no audio is ever sent to Claude. Only patterns as text, note lists and measured numbers go over, and all heavy audio processing runs locally.
 The call is sandboxed: no tools, no MCP and no session history (`--tools "" --strict-mcp-config --no-session-persistence`).
 The model is set by `STEM_AI_MODEL` and defaults to `sonnet`. If the command doesn't respond, the features fall back to local analysis alone where possible.
+
+## Languages
+
+The source texts are Finnish and wrapped in `fi('…')` or ``fi`…` ``. `web/i18n.js` looks them up in `web/en.js` when the UI is in English.
+The AI features answer in the same language: the browser sends a `lang` cookie, and the server tells Claude which language to use.
 
 ## Layout
 
@@ -85,7 +90,7 @@ Claude doesn't run code. It only chooses from a fixed set of effects.
 
 `web/compact.js` makes a compact remix version of a copy. Similar bars are merged, and seams are crossfaded (`inst.soft`).
 
-"Tallenna pieni versio" (save small version) uses Ogg Vorbis for long samples. MP3 shifts the audio by 676 samples, which breaks loops.
+"Save small version" uses Ogg Vorbis for long samples. MP3 shifts the audio by 676 samples, which breaks loops.
 
 `web/chop.js` chops bars into rows with the Zxx effect, which starts at position xx/256 of the slice. No new audio is created.
 
@@ -101,7 +106,7 @@ Claude doesn't run code. It only chooses from a fixed set of effects.
 
 Contributions are welcome: issues, pull requests and ideas. Especially wanted:
 
-- an English UI and other translations
+- more UI languages: copy `web/en.js` and translate the values
 - Linux and Windows support
 - workarounds for Safari's lack of system audio capture
 
